@@ -1677,6 +1677,17 @@ function exportJSON(){
   const name = (state.meta.clientName || 'client').replace(/[^a-z0-9]+/gi,'_');
   downloadBlob(JSON.stringify(state, null, 2), name + '_financial_plan.txt', 'text/plain');
 }
+function deepMerge(target, source){
+  const out = Array.isArray(target) ? target.slice() : Object.assign({}, target);
+  for(const k in source){
+    if(source[k] && typeof source[k] === 'object' && !Array.isArray(source[k]) && target[k] && typeof target[k] === 'object'){
+      out[k] = deepMerge(target[k], source[k]);
+    } else {
+      out[k] = source[k];
+    }
+  }
+  return out;
+}
 function handleImport(evt){
   const file = evt.target.files[0];
   if(!file) return;
@@ -1684,7 +1695,9 @@ function handleImport(evt){
   reader.onload = e => {
     try{
       const loaded = JSON.parse(e.target.result);
-      state = loaded;
+      // Merge onto a fresh default state so plans saved before a feature was added
+      // (missing fields) still load correctly instead of crashing.
+      state = deepMerge(defaultState(), loaded);
       initAll();
     } catch(err){
       alert('This file could not be read as a saved plan. Please check it is a plan file exported from this tool (.txt or .json).');
