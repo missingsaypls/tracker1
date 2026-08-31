@@ -210,7 +210,16 @@
 
   /* ===== Charts (pure SVG — no canvas, works under strict browser/rendering isolation) ===== */
   .chart-grid{ display:grid; grid-template-columns:1fr 1fr; gap:16px; }
-  .svg-chart{ width:100%; }
+  .svg-chart{ width:100%; position:relative; }
+  .chart-tooltip{
+    position:absolute; display:none; pointer-events:none; z-index:10;
+    background:var(--ink); color:#fff; padding:8px 11px; border-radius:6px;
+    font-family:'IBM Plex Mono',monospace; font-size:11px; line-height:1.6;
+    white-space:nowrap; box-shadow:0 4px 14px rgba(0,0,0,0.28);
+  }
+  .chart-tooltip .tt-header{ font-weight:700; margin-bottom:3px; opacity:0.8; font-family:'Inter',sans-serif; font-size:10.5px; text-transform:uppercase; letter-spacing:0.02em; }
+  .chart-tooltip .tt-row{ display:flex; align-items:center; gap:6px; }
+  .chart-tooltip .tt-swatch{ width:8px; height:8px; border-radius:2px; display:inline-block; flex-shrink:0; }
   .svg-chart svg{ width:100%; height:auto; display:block; overflow:visible; }
   .svg-chart text{ font-family:'IBM Plex Mono', monospace; font-size:10px; fill:var(--ink-faint); }
   .svg-chart .axis-line{ stroke:var(--border-strong); stroke-width:1; }
@@ -1620,6 +1629,35 @@ function buildLegendHtml(items){
     '"></span>' + it.name + '</span>'
   ).join('') + '</div>';
 }
+function getOrCreateTooltip(container){
+  let tip = container.querySelector('.chart-tooltip');
+  if(!tip){ tip = document.createElement('div'); tip.className = 'chart-tooltip'; container.appendChild(tip); }
+  return tip;
+}
+// Tracks mouse position over a chart's plot area and maps it back to a data index,
+// so hovering anywhere along the x-axis shows the value(s) at the nearest point —
+// mirrors the "index mode" tooltip behaviour from the previous charting library.
+function attachIndexHover(container, W, mL, mR, n, getTooltipHtml){
+  const svg = container.querySelector('svg');
+  if(!svg || n<1) return;
+  const tip = getOrCreateTooltip(container);
+  const plotW = W - mL - mR;
+  svg.addEventListener('mousemove', (e) => {
+    const rect = svg.getBoundingClientRect();
+    if(rect.width === 0) return;
+    const relX = e.clientX - rect.left;
+    const svgX = (relX/rect.width) * W;
+    const frac = (svgX - mL) / (plotW || 1);
+    const idx = Math.max(0, Math.min(n-1, Math.round(frac*(n-1))));
+    tip.innerHTML = getTooltipHtml(idx);
+    tip.style.display = 'block';
+    let left = relX + 14;
+    if(left + 170 > rect.width) left = Math.max(0, relX - 175);
+    tip.style.left = left + 'px';
+    tip.style.top = Math.max(0, e.clientY - rect.top - 12) + 'px';
+  });
+  svg.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+}
 
 function buildStackedAreaChart(containerId, labels, series){
   const W=760, H=260, mL=58, mR=14, mT=12, mB=30;
@@ -1655,7 +1693,13 @@ function buildStackedAreaChart(containerId, labels, series){
     svg += '<path d="'+d+'" fill="'+series[s].color+'" fill-opacity="0.32" stroke="'+series[s].color+'" stroke-width="1.5"/>';
   }
   svg += '</svg>';
-  document.getElementById(containerId).innerHTML = svg + buildLegendHtml(series.map(s=>({name:s.name,color:s.color})));
+  const container = document.getElementById(containerId);
+  container.innerHTML = svg + buildLegendHtml(series.map(s=>({name:s.name,color:s.color})));
+  attachIndexHover(container, W, mL, mR, n, (idx) => {
+    let html = '<div class="tt-header">Age '+labels[idx]+'</div>';
+    series.forEach(s => { html += '<div class="tt-row"><span class="tt-swatch" style="background:'+s.color+'"></span>'+s.name+': S$'+fmt2(s.values[idx])+'</div>'; });
+    return html;
+  });
 }
 
 function buildLineChart(containerId, labels, series){
@@ -1698,7 +1742,13 @@ function buildLineChart(containerId, labels, series){
     }
   });
   svg += '</svg>';
-  document.getElementById(containerId).innerHTML = svg + buildLegendHtml(series.map(s=>({name:s.name,color:s.color,dashed:s.dashed})));
+  const container = document.getElementById(containerId);
+  container.innerHTML = svg + buildLegendHtml(series.map(s=>({name:s.name,color:s.color,dashed:s.dashed})));
+  attachIndexHover(container, W, mL, mR, n, (idx) => {
+    let html = '<div class="tt-header">Age '+labels[idx]+'</div>';
+    series.forEach(s => { html += '<div class="tt-row"><span class="tt-swatch" style="background:'+s.color+'"></span>'+s.name+': S$'+fmt2(s.values[idx])+'</div>'; });
+    return html;
+  });
 }
 
 function buildBarChart(containerId, labels, values){
@@ -1728,11 +1778,17 @@ function buildBarChart(containerId, labels, values){
     const yv = yScale(v);
     const barY = Math.min(yv, y0), barH = Math.max(0.5, Math.abs(yv-y0));
     const color = v<0 ? CHART_COLORS.danger : CHART_COLORS.accent;
-    svg += '<rect class="bar-rect" x="'+x+'" y="'+barY+'" width="'+barW+'" height="'+barH+'" fill="'+color+'"><title>Age '+labels[i]+': S$'+fmt2(v)+'</title></rect>';
+    svg += '<rect class="bar-rect" x="'+x+'" y="'+barY+'" width="'+barW+'" height="'+barH+'" fill="'+color+'"/>';
   });
   svg += '<line class="axis-line" x1="'+mL+'" x2="'+(W-mR)+'" y1="'+y0+'" y2="'+y0+'"/>';
   svg += '</svg>';
-  document.getElementById(containerId).innerHTML = svg;
+  const container = document.getElementById(containerId);
+  container.innerHTML = svg;
+  attachIndexHover(container, W, mL, mR, n, (idx) => {
+    const v = values[idx];
+    const c = v<0 ? CHART_COLORS.danger : CHART_COLORS.accent;
+    return '<div class="tt-header">Age '+labels[idx]+'</div><div class="tt-row"><span class="tt-swatch" style="background:'+c+'"></span>Net cashflow: S$'+fmt2(v)+'</div>';
+  });
 }
 
 function renderDonut(containerId, segments){
@@ -1750,8 +1806,8 @@ function renderDonut(containerId, segments){
       if(circle){
         circle.setAttribute('stroke-dasharray', dash+' '+circumference);
         circle.setAttribute('stroke-dashoffset', String(-offsetAcc));
-        const t = circle.querySelector('title');
-        if(t) t.textContent = s.name+': S$'+fmt2(s.value);
+        circle.setAttribute('data-tt-name', s.name);
+        circle.setAttribute('data-tt-value', String(s.value));
       }
       offsetAcc += dash;
     });
@@ -1761,11 +1817,28 @@ function renderDonut(containerId, segments){
     let offsetAcc = 0, circles = '';
     segments.forEach((s,i)=>{
       const dash = (Math.max(s.value,0)/total)*circumference;
-      circles += '<circle class="donut-seg" data-idx="'+i+'" cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="none" stroke="'+s.color+'" stroke-width="'+strokeW+'" stroke-dasharray="'+dash+' '+circumference+'" stroke-dashoffset="'+(-offsetAcc)+'"><title>'+s.name+': S$'+fmt2(s.value)+'</title></circle>';
+      circles += '<circle class="donut-seg" data-idx="'+i+'" data-tt-name="'+s.name+'" data-tt-value="'+s.value+'" cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="none" stroke="'+s.color+'" stroke-width="'+strokeW+'" stroke-dasharray="'+dash+' '+circumference+'" stroke-dashoffset="'+(-offsetAcc)+'"/>';
       offsetAcc += dash;
     });
     const svg = '<svg data-donut="1" data-seg-count="'+segments.length+'" viewBox="0 0 '+size+' '+size+'" xmlns="http://www.w3.org/2000/svg" style="transform:rotate(-90deg);transform-origin:50% 50%;">'+circles+'</svg>';
     container.innerHTML = svg + buildLegendHtml(segments.map(s=>({name:s.name+' (S$'+fmt2(s.value)+')', color:s.color})));
+
+    const tip = getOrCreateTooltip(container);
+    const newSvg = container.querySelector('svg[data-donut="1"]');
+    newSvg.querySelectorAll('circle').forEach(circle => {
+      circle.addEventListener('mousemove', (e) => {
+        const rect = container.getBoundingClientRect();
+        const name = circle.getAttribute('data-tt-name');
+        const value = parseFloat(circle.getAttribute('data-tt-value'));
+        tip.innerHTML = '<div class="tt-row"><span class="tt-swatch" style="background:'+circle.getAttribute('stroke')+'"></span>'+name+': S$'+fmt2(value)+'</div>';
+        tip.style.display = 'block';
+        let left = e.clientX - rect.left + 14;
+        if(left + 170 > rect.width) left = Math.max(0, e.clientX - rect.left - 175);
+        tip.style.left = left + 'px';
+        tip.style.top = Math.max(0, e.clientY - rect.top - 12) + 'px';
+      });
+      circle.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+    });
   }
 }
 
