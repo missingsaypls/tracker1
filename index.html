@@ -268,6 +268,48 @@
     table.ledger th{ position:static; }
     table.ledger td.col-age, table.ledger td.col-year{ position:static; }
   }
+
+  /* ===== Couple / household mode ===== */
+  :root{ --p1:#1F6F54; --p1-soft:#E3F0EA; --p2:#6B4E9B; --p2-soft:#ECE7F4; }
+  .hh-only{ display:none; }
+  body.hh .hh-only{ display:inline; }
+  body.hh .hh-only.block{ display:block; }
+  body.hh .field.hh-only{ display:flex; }
+  body.hh .single-only{ display:none; }
+  .person-pair{ display:block; }
+  .person-pair > .p-spouse{ display:none; }
+  body.hh .person-pair{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:16px; align-items:start; }
+  body.hh .person-pair.stack{ display:block; }
+  body.hh .person-pair > .p-spouse{ display:block; }
+  body.hh .person-pair > .p-client > .card{ border-left:4px solid var(--p1); }
+  body.hh .person-pair > .p-spouse > .card{ border-left:4px solid var(--p2); }
+  .person-badge{ display:none; align-items:center; gap:6px; font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; padding:2px 10px; border-radius:20px; margin-bottom:8px; width:fit-content; }
+  body.hh .person-badge{ display:inline-flex; }
+  .person-badge.p-client{ background:var(--p1-soft); color:var(--p1); }
+  .person-badge.p-spouse{ background:var(--p2-soft); color:var(--p2); }
+  .person-badge .nm{ text-transform:none; letter-spacing:0; font-weight:600; }
+  .person-legend{ display:none; flex-wrap:wrap; align-items:center; gap:6px 18px; font-size:12px; color:var(--ink-muted); margin-bottom:10px; }
+  body.hh .person-legend{ display:flex; }
+  .person-legend .dot{ width:9px; height:9px; border-radius:50%; display:inline-block; margin-right:5px; }
+  table.ledger.hh td.col-age, table.ledger.hh th.col-age{ width:56px; min-width:56px; max-width:56px; }
+  table.ledger td.col-age2, table.ledger th.col-age2{ position:sticky; left:56px; width:56px; min-width:56px; max-width:56px; background:#fff; z-index:2; text-align:center; font-weight:700; border-right:1px solid var(--border-strong); }
+  table.ledger th.col-age2{ background:var(--surface-alt); z-index:4; }
+  table.ledger.hh td.col-year, table.ledger.hh th.col-year{ left:112px; }
+  table.ledger tbody tr:hover td.col-age2{ background:#EAEDE3; }
+  table.ledger .ptag{ display:block; font-size:8.5px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; margin-top:1px; color:var(--ink-faint); }
+  table.ledger th.p0{ background:#E9F2EC; }
+  table.ledger th.p1{ background:#EEE9F5; }
+  table.ledger th.p0 .ptag, table.ledger th.col-age .ptag{ color:var(--p1); }
+  table.ledger th.p1 .ptag, table.ledger th.col-age2 .ptag{ color:var(--p2); }
+  table.ledger td.p1{ background:#FBF9FD; }
+  .chart-note{ font-size:11px; color:var(--ink-faint); margin-top:4px; font-style:italic; }
+  .stat .stat-sub{ font-size:11px; color:var(--ink-muted); font-family:'IBM Plex Mono',monospace; margin-top:2px; }
+  @media (max-width: 1100px){
+    body.hh .person-pair{ grid-template-columns:minmax(0,1fr); }
+  }
+  @media print{
+    table.ledger td.col-age2{ position:static; }
+  }
 </style>
 </head>
 <body>
@@ -282,6 +324,7 @@
     <div class="nav" id="nav"></div>
     <div class="sidebar-foot">
       <button class="btn btn-sm" onclick="loadExample()">Load example client</button>
+      <button class="btn btn-sm" onclick="loadExampleCouple()">Load example couple</button>
       <button class="btn btn-sm" onclick="resetState()">New blank client</button>
     </div>
   </div>
@@ -309,28 +352,16 @@
           This tool projects a client's full cash flow, CPF, and asset position year by year. Fill in each tab from left to right — the <b>Ledger</b> and <b>Charts</b> tabs update automatically. Nothing here is saved automatically: use <b>Export plan</b> to save a client's file, and <b>Import plan</b> to reopen it later. All figures are planning estimates, not guarantees — see the note on assumptions below.
         </div>
         <div class="card">
-          <div class="card-title">Client details</div>
-          <div class="card-desc">Basic identifiers used to anchor the projection.</div>
-          <div class="grid">
-            <div class="field"><label>Client name</label><input type="text" id="f-clientName" placeholder="e.g. Tan Wei Ming"></div>
-            <div class="field"><label>Current age</label><input type="number" id="f-currentAge" min="0" max="99"></div>
-            <div class="field"><label>Current year</label><input type="number" id="f-currentYear"></div>
-            <div class="field"><label>Project until age</label><input type="number" id="f-endAge" min="1" max="120"><span class="hint">Typically life expectancy, e.g. 99</span></div>
-            <div class="field">
-              <label>Residency status</label>
-              <select id="f-residency">
-                <option value="SC">Singapore Citizen</option>
-                <option value="PR">Permanent Resident (3rd yr+, full rates)</option>
-                <option value="EP">Employment Pass / foreign worker (no CPF)</option>
-              </select>
-            </div>
-          </div>
-          <div class="subtle-panel" id="epCpfPanel" style="display:none;">
-            <div class="grid">
-              <div class="field"><label>Year CPF contributions begin (optional)</label><input type="number" id="f-epCpfStartYear"><span class="hint">Simulates gaining PR status. Leave blank if the client stays on EP with no CPF throughout. Graduated 1st/2nd-year PR rates apply automatically, then full rates from year 3.</span></div>
-            </div>
+          <div class="card-title">Plan type</div>
+          <div class="card-desc">Plan for one person, or for a couple who share a single household cash flow.</div>
+          <div class="checkbox-row"><input type="checkbox" id="f-householdEnabled"><label for="f-householdEnabled" style="font-weight:600;">Plan as a couple / household (adds a spouse)</label></div>
+          <div class="subtle-panel hh-only block">
+            <b>How couple mode works.</b> Age-specific and person-specific items — details, employment income, CPF balances and housing loan, CPF LIFE, Shield plan premiums and SRS — are entered separately for the client and the spouse, side by side. Everything else — investments, policies, rental, expenses, cash and the drawdown order — is one shared household pool. The ledger and charts show both ages, and liquid assets are shown once, for the whole household.
+            <div class="hint" id="hhHorizonNote" style="margin-top:6px;"></div>
           </div>
         </div>
+
+        <div id="hostDetails"></div>
 
         <div class="card">
           <div class="card-title">Growth &amp; rate assumptions</div>
@@ -340,6 +371,7 @@
             <div class="field"><label>CPF OA interest (%/yr)</label><input type="number" step="0.1" id="f-oaRate"></div>
             <div class="field"><label>CPF SA / MA / RA interest (%/yr)</label><input type="number" step="0.1" id="f-samaRate"></div>
             <div class="field"><label>Full Retirement Sum at 55 ($)</label><input type="number" step="100" id="f-frs"><span class="hint">Default: 2026 cohort FRS. Adjust for client's cohort year.</span></div>
+            <div class="field hh-only"><label>Spouse's Full Retirement Sum at 55 ($)</label><input type="number" step="100" id="s-frs"><span class="hint">Optional — leave blank to use the same figure. The FRS depends on the year a person turns 55, so a spouse of a different age usually has a different one.</span></div>
             <div class="field"><label>Basic Healthcare Sum today ($)</label><input type="number" step="100" id="f-bhs"><span class="hint">Cap on Medisave. Excess flows to SA/RA. Locks for life at 65.</span></div>
             <div class="field"><label>BHS annual growth (%)</label><input type="number" step="0.1" id="f-bhsGrowth"></div>
           </div>
@@ -370,6 +402,7 @@
               <li>Income, contributions and expenses shift on 1 January of the year they take effect — there's no mid-year proration.</li>
               <li>No income tax, CPF housing withdrawal, or property value is modelled — add income tax as a fixed yearly expense, and treat property as outside this cash-flow ledger unless you want to add its rental yield or sale proceeds as an income line.</li>
               <li>When liquid cash would run short in a year, the tool automatically draws down from investments, policies, and (if eligible) CPF OA in the order you set on the Drawdown sequence tab, before letting cash go negative.</li>
+              <li><b>Couple mode.</b> Each spouse runs their own income, CPF accounts (age-55 RA transfer, Medisave cap, CPF LIFE start, OA-drawdown unlock), Shield premiums, SRS and CPF-OA housing loan. Cash, investments, policies, rental, expenses and the emergency reserve are one household pool; a cash shortfall is covered from that pool and then from the assets in your drawdown order (each spouse's OA is its own line). Both people are assumed to live to the end of the projection — mortality, death benefits and survivor effects are not modelled.</li>
             </ul>
           </div>
         </div>
@@ -377,62 +410,9 @@
 
       <!-- ===== PANEL: INCOME ===== -->
       <div class="panel" id="panel-income">
-        <div class="card">
-          <div class="card-title">Employment income</div>
-          <div class="card-desc">Base salary, bonus, and when it changes.</div>
-          <div class="grid">
-            <div class="field"><label>Gross base monthly income ($)</label><input type="number" step="50" id="f-grossMonthly"></div>
-            <div class="field"><label>Annual increase in base income (%)</label><input type="number" step="0.1" id="f-incomeGrowth"></div>
-            <div class="field"><label>Bonus (months of base salary / yr)</label><input type="number" step="0.1" id="f-bonusMonths"></div>
-            <div class="field"><label>Year client fully stops working</label><input type="number" id="f-retirementYear"><span class="hint">Used unless the bridge phase below is enabled</span></div>
-          </div>
-          <div class="divider"></div>
-          <div class="checkbox-row"><input type="checkbox" id="f-bridgeEnabled"><label for="f-bridgeEnabled" style="font-weight:600;">Client will step down to a lower income for a period before fully retiring</label></div>
-          <div class="subtle-panel" id="bridgePanel">
-            <div class="grid">
-              <div class="field"><label>Step-down starts (year)</label><input type="number" id="f-bridgeStart"></div>
-              <div class="field"><label>Step-down ends (year)</label><input type="number" id="f-bridgeEnd"><span class="hint">Full retirement begins the year after this</span></div>
-              <div class="field">
-                <label>How is the lower income set?</label>
-                <select id="f-bridgeMode">
-                  <option value="absolute">Flat monthly amount</option>
-                  <option value="percent">% decrease from projected salary</option>
-                </select>
-              </div>
-              <div class="field"><label>Annual increase during step-down (%)</label><input type="number" step="0.1" id="f-bridgeGrowth"></div>
-            </div>
-            <div class="grid" id="bridgeAbsoluteFields" style="margin-top:10px;">
-              <div class="field"><label>Lower monthly income during step-down ($)</label><input type="number" step="50" id="f-bridgeIncome"></div>
-            </div>
-            <div class="grid" id="bridgePercentFields" style="margin-top:10px; display:none;">
-              <div class="field"><label>Decrease from projected salary (%)</label><input type="number" step="1" id="f-bridgeDecreasePct"><span class="hint">e.g. 40 means the client earns 40% less than their salary would otherwise be that year</span></div>
-            </div>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-title">Existing CPF balances (today)</div>
-          <div class="card-desc">If the client is already 55 or older, enter their Retirement Account balance and leave Special Account at 0 (SA closes at 55).</div>
-          <div class="grid">
-            <div class="field"><label>Ordinary Account (OA)</label><input type="number" step="100" id="f-cpfOA"></div>
-            <div class="field"><label>Special Account (SA)</label><input type="number" step="100" id="f-cpfSA"></div>
-            <div class="field"><label>Retirement Account (RA)</label><input type="number" step="100" id="f-cpfRA"></div>
-            <div class="field"><label>Medisave Account (MA)</label><input type="number" step="100" id="f-cpfMA"></div>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-title">CPF-OA housing loan deduction</div>
-          <div class="card-desc">Simulates using CPF-OA to service a mortgage instalment — very common for Singapore households. If OA runs short in a given year, the remaining instalment automatically falls through to a cash expense instead.</div>
-          <div class="grid">
-            <div class="field"><label>OA deduction amount ($)</label><input type="number" step="10" id="f-oaLoanAmount"></div>
-            <div class="field"><label>Frequency</label>
-              <select id="f-oaLoanFreq"><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select>
-            </div>
-            <div class="field"><label>Loan starts (year)</label><input type="number" id="f-oaLoanStart"></div>
-            <div class="field"><label>Loan ends (year)</label><input type="number" id="f-oaLoanEnd"><span class="hint">This is the loan duration — leave blank for an open-ended deduction</span></div>
-          </div>
-        </div>
+        <div id="hostIncome"></div>
+        <div id="hostBalances"></div>
+        <div id="hostLoan"></div>
 
         <div class="card">
           <div class="card-title">Rental income</div>
@@ -467,11 +447,7 @@
 
       <!-- ===== PANEL: SHIELD PLAN ===== -->
       <div class="panel" id="panel-shield">
-        <div class="card">
-          <div class="card-title">Integrated Shield Plan &amp; riders — premium by age</div>
-          <div class="card-desc">Enter the insurer's published premium table (cash and Medisave-payable portions) by age band. Update this whenever the insurer republishes rates — usually available as a PDF or table on the insurer's site. Medisave premiums are drawn from the client's MA first; any shortfall is added to cash expenses automatically.</div>
-          <div class="list-editor-wrap" id="shieldEditor"></div>
-        </div>
+        <div id="hostShield"></div>
       </div>
 
       <!-- ===== PANEL: EXPENSES ===== -->
@@ -498,31 +474,8 @@
             <div class="field"><label>Months of expenses held as emergency cash</label><input type="number" step="1" id="f-emergencyMonths"><span class="hint">Reserve = months × (total cash outflows that year ÷ 12). Excluded from risk-off allocation.</span></div>
           </div>
         </div>
-        <div class="card">
-          <div class="card-title">CPF LIFE</div>
-          <div class="card-desc">Enter the client's estimated monthly payout from the official CPF LIFE Estimator (cpf.gov.sg). This tool cannot calculate the actuarial payout itself. <b>Note:</b> from the start age below, CPF RA balance resets to $0 in the ledger regardless of what you enter here — RA capital gets annuitised into the CPF LIFE pool under the Standard Plan. If you leave the payout at $0, the ledger will show RA emptying out with nothing replacing it, which will understate the client's retirement income — make sure a real payout figure is entered once this age is reached.</div>
-          <div class="grid">
-            <div class="field"><label>Estimated monthly CPF LIFE payout ($)</label><input type="number" step="10" id="f-cpfLifePayout"></div>
-            <div class="field"><label>Payout starts at age</label><input type="number" min="65" max="70" id="f-cpfLifeStart"></div>
-          </div>
-        </div>
-        <div class="card">
-          <div class="card-title">SRS (Supplementary Retirement Scheme)</div>
-          <div class="card-desc">Contribution limits differ for non-Singaporeans/PRs vs. Singaporeans/PRs — enter whatever figure is correct for this client. Once drawdown starts, growth stops and the balance is auto-divided into 10 equal yearly withdrawals into liquid cash, per the mandatory 10-year drawdown rule.</div>
-          <div class="grid">
-            <div class="field"><label>Existing SRS account value ($)</label><input type="number" step="100" id="f-srsValue"></div>
-            <div class="field"><label>SRS investment growth (%/yr)</label><input type="number" step="0.1" id="f-srsGrowth"></div>
-            <div class="field"><label>SRS contribution ($)</label><input type="number" step="100" id="f-srsContribution"></div>
-            <div class="field"><label>Contribution frequency</label>
-              <select id="f-srsContribFreq"><option value="yearly">Yearly</option><option value="monthly">Monthly</option></select>
-            </div>
-            <div class="field"><label>Contribution ceases (year)</label><input type="number" id="f-srsContribEndYear"></div>
-            <div class="field"><label>Age to start drawing SRS</label><input type="number" id="f-srsDrawAge"><span class="hint">Auto-pushed later if contributions haven't ceased by then</span></div>
-            <div class="field"><label>Risk bucket</label>
-              <select id="f-srsRiskBucket"><option value="risk-on">Risk-on</option><option value="risk-off">Risk-off</option></select>
-            </div>
-          </div>
-        </div>
+        <div id="hostCpfLife"></div>
+        <div id="hostSrs"></div>
         <div class="card">
           <div class="card-title">Where cash actually sits (reference only — not part of the projection)</div>
           <div class="card-desc">Use this to record exactly which bank and account holds the client's cash, for your own reference. This list does not feed into the cashflow projection above — the "Starting total cash balance" field does that.</div>
@@ -533,7 +486,7 @@
       <!-- ===== PANEL: DRAWDOWN SEQUENCE ===== -->
       <div class="panel" id="panel-drawdown">
         <div class="info-box">
-          If liquid cash would run short in a given year, the tool automatically draws down from the assets below, in the order you set (1 = first, 2 = second, and so on). Leave an asset's sequence blank to exclude it from automatic drawdown — it will simply keep growing untouched. <b>CPF OA is forcibly skipped as a drawdown source until the client is 55 or older and their Retirement Account has reached the Full Retirement Sum</b> — CPF rules only free up OA savings once that's met, regardless of what sequence number you give it here. Assets already paying out dividends, coupons, or a maturity sum (flagged 💰 below) can still be sequenced — typically last, as a genuine last resort, since drawing on them reduces the value those future payouts are calculated from.
+          If liquid cash would run short in a given year, the tool automatically draws down from the assets below, in the order you set (1 = first, 2 = second, and so on). Leave an asset's sequence blank to exclude it from automatic drawdown — it will simply keep growing untouched. <b>CPF OA is forcibly skipped as a drawdown source until the client is 55 or older and their Retirement Account has reached the Full Retirement Sum</b> — CPF rules only free up OA savings once that's met, regardless of what sequence number you give it here. In couple mode each spouse's OA is listed separately and judged on that person's own age and Retirement Account. Assets already paying out dividends, coupons, or a maturity sum (flagged 💰 below) can still be sequenced — typically last, as a genuine last resort, since drawing on them reduces the value those future payouts are calculated from.
         </div>
         <div class="card">
           <div class="card-title">Drawdown order</div>
@@ -559,6 +512,7 @@
           </div>
           <button class="btn btn-sm" onclick="window.print()">Print / Save as PDF</button>
         </div>
+        <div id="ledgerPeopleLegend" class="person-legend"></div>
         <div style="font-size:11.5px; color:var(--ink-muted); margin-bottom:10px;">* RA figure accumulated after CPF LIFE payouts began — interest-free, sits outside the guaranteed monthly payout.</div>
         <div class="ledger-scroll">
           <div class="ledger-wrap" id="ledgerWrap"></div>
@@ -569,7 +523,7 @@
       <div class="panel" id="panel-charts">
         <div class="stat-row" id="chartStats"></div>
 
-        <div class="card">
+        <div class="card chart-card">
           <div class="chart-title">Risk-on vs risk-off allocation over time</div>
           <div class="chart-desc">Investments and policies tagged risk-on vs. everything considered risk-off (CPF, cash, and any policies/investments you've tagged risk-off).</div>
           <div class="svg-chart" id="chartRiskOverTime"></div>
@@ -578,7 +532,7 @@
         <div class="chart-grid">
           <div class="card chart-card">
             <div class="chart-title">Liquid assets over time</div>
-            <div class="chart-desc">Liquid cash, plus CPF OA once it's usable (age 55+, Singapore Citizens/PRs only). Highlights the year(s) cash would run negative.</div>
+            <div class="chart-desc">Liquid cash, plus CPF OA once it's usable (age 55+, Singapore Citizens/PRs only). Highlights the year(s) cash would run negative.<span class="hh-only"> In couple mode this is one household figure, not split by spouse.</span></div>
             <div class="svg-chart" id="chartLiquidCash"></div>
           </div>
           <div class="card chart-card">
@@ -588,7 +542,7 @@
           </div>
         </div>
 
-        <div class="card">
+        <div class="card chart-card">
           <div class="chart-title">Total net worth composition</div>
           <div class="chart-desc">Cash, CPF, investments and policies stacked over the full projection.</div>
           <div class="svg-chart" id="chartNetWorth"></div>
@@ -624,8 +578,28 @@
 let idCounter = 1;
 function uid(){ return 'id' + (idCounter++); }
 
+// Everything that belongs to one individual. The client's copy lives at the top level of `state`
+// (so plans saved before couple mode still load); the spouse's copy lives under `state.spouse`.
+function defaultSpouse(){
+  return {
+    meta: { clientName:'', currentAge:33, endAge:99, residency:'SC' },
+    income: {
+      grossBaseMonthly:0, annualIncreasePct:3.0, bonusMonths:0, retirementYear:2058,
+      bridge:{ enabled:false, startYear:2052, endYear:2057, mode:'absolute', monthlyIncome:0, decreasePct:30, annualIncreasePct:0 },
+      epCpfStartYear:null
+    },
+    cpfStart:{ oa:0, sa:0, ra:0, ma:0 },
+    cpfOaLoan:{ amount:0, freq:'monthly', startYear:null, endYear:null },
+    shieldBands:[],
+    cpfLife:{ monthlyPayout:0, startAge:65 },
+    srs:{ currentValue:0, growthPct:4, contributionAmount:0, contributionFreq:'yearly', contributionEndYear:null, drawStartAge:63, riskBucket:'risk-on' },
+    frsTarget:null   // optional: spouse's own Full Retirement Sum (blank = same as the client's)
+  };
+}
+
 function defaultState(){
   return {
+    household: { enabled:false },
     meta: { clientName:'', currentYear:2026, currentAge:35, endAge:99, residency:'SC' },
     assumptions: { generalInflationPct:3.0, oaInterestPct:2.5, saMaRaInterestPct:4.0, frsTarget:220400, owCeilingMonthly:8000, awCeilingAnnual:102000, bhsAtStart:79000, bhsGrowthPct:5.0 },
     income: {
@@ -641,7 +615,8 @@ function defaultState(){
     cpfLife:{ monthlyPayout:0, startAge:65 },
     srs:{ currentValue:0, growthPct:4, contributionAmount:0, contributionFreq:'yearly', contributionEndYear:null, drawStartAge:63, riskBucket:'risk-on' },
     cashDetail:[],
-    drawdown:{ oaSequence:null }
+    drawdown:{ oaSequence:null, spouseOaSequence:null },
+    spouse: defaultSpouse()
   };
 }
 let state = defaultState();
@@ -723,8 +698,37 @@ function computeCpfInterest(oa, sa, ma, ra, age, assumptions){
 /* =========================================================================
    LEDGER COMPUTATION
    ========================================================================= */
-function getIncomePhase(year){
-  const inc = state.income;
+/* =========================================================================
+   PEOPLE — the client, plus an optional spouse in couple mode.
+   Individual items (income, CPF, CPF LIFE, Shield, SRS, CPF-OA housing loan) run once per person;
+   everything else (cash, investments, policies, rental, expenses) is a single household pool.
+   ========================================================================= */
+function isHousehold(){ return !!(state.household && state.household.enabled); }
+function getPeople(){
+  const A = state.assumptions;
+  const people = [{
+    key:'client', role:'Client', meta:state.meta, income:state.income, cpfStart:state.cpfStart, cpfOaLoan:state.cpfOaLoan,
+    cpfLife:state.cpfLife, shieldBands:state.shieldBands, srs:state.srs, frs:A.frsTarget
+  }];
+  if(isHousehold()){
+    const s = state.spouse;
+    people.push({
+      key:'spouse', role:'Spouse', meta:s.meta, income:s.income, cpfStart:s.cpfStart, cpfOaLoan:s.cpfOaLoan,
+      cpfLife:s.cpfLife, shieldBands:s.shieldBands, srs:s.srs,
+      // The Full Retirement Sum depends on the year a person turns 55, so a spouse of a different age can carry their own figure.
+      frs:(s.frsTarget > 0) ? s.frsTarget : A.frsTarget
+    });
+  }
+  return people;
+}
+// The projection runs to the later of the two people's end ages (rows are calendar years).
+function getHorizonYear(people){
+  return Math.max(...people.map(P => state.meta.currentYear + (P.meta.endAge - P.meta.currentAge)));
+}
+function esc(s){ return String(s === undefined || s === null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+function getIncomePhase(P, year){
+  const inc = P.income;
   if(inc.bridge.enabled){
     if(year < inc.bridge.startYear) return 'career';
     if(year <= inc.bridge.endYear) return 'bridge';
@@ -732,9 +736,9 @@ function getIncomePhase(year){
   }
   return year < inc.retirementYear ? 'career' : 'retired';
 }
-function getGrossMonthly(year){
-  const inc = state.income;
-  const phase = getIncomePhase(year);
+function getGrossMonthly(P, year){
+  const inc = P.income;
+  const phase = getIncomePhase(P, year);
   if(phase === 'career'){
     const yrs = year - state.meta.currentYear;
     return inc.grossBaseMonthly * Math.pow(1 + inc.annualIncreasePct/100, Math.max(yrs,0));
@@ -753,6 +757,7 @@ function getGrossMonthly(year){
   }
   return 0;
 }
+
 function sumRental(year){
   let total = 0;
   for(const r of state.rental){
@@ -794,8 +799,8 @@ function sumFixedExpenses(year){
   }
   return total;
 }
-function getShieldPremium(age){
-  const band = state.shieldBands.find(b => age >= b.minAge && age <= b.maxAge);
+function getShieldPremium(P, age){
+  const band = P.shieldBands.find(b => age >= b.minAge && age <= b.maxAge);
   return band ? { cash:(band.cashPremium||0), medisave:(band.medisavePremium||0) } : { cash:0, medisave:0 };
 }
 function getBasicHealthcareSum(year, age, lockedBhsRef){
@@ -843,107 +848,166 @@ function assetHasCashflow(item, type){
   return false;
 }
 
+// One person's year: employment income, CPF contributions and interest, the CPF-OA housing loan,
+// Shield premium (Medisave first) and SRS. `S` is that person's running balances and flags; it is
+// mutated here and again by the household drawdown step. Cash is NOT touched here — it is a household pool.
+function stepPerson(P, S, year){
+  const A = state.assumptions;
+  const age = P.meta.currentAge + (year - state.meta.currentYear);
+  const phase = getIncomePhase(P, year);
+  const grossMonthly = getGrossMonthly(P, year);
+  const bonus = phase === 'retired' ? 0 : grossMonthly * (P.income.bonusMonths||0);
+  const grossYearly = grossMonthly*12 + bonus;
+
+  // Determine CPF treatment this year. SC/PR always contribute at full rates.
+  // EP holders have no CPF at all, unless a "CPF start year" is set (simulating a PR conversion),
+  // in which case graduated 1st/2nd-year PR rates apply before full rates kick in from year 3.
+  let cpfActive = false, cpfMode = 'full';
+  if(P.meta.residency === 'SC' || P.meta.residency === 'PR'){
+    cpfActive = true;
+  } else if(P.meta.residency === 'EP' && P.income.epCpfStartYear && year >= P.income.epCpfStartYear){
+    cpfActive = true;
+    const yearsIntoCpf = year - P.income.epCpfStartYear + 1;
+    cpfMode = yearsIntoCpf === 1 ? 1 : yearsIntoCpf === 2 ? 2 : 'full';
+  }
+
+  let { oa, sa, ma, ra } = S;
+  let employeeCPF = 0, employerCPF = 0;
+  if(cpfActive && phase !== 'retired'){
+    const c = (cpfMode === 1 || cpfMode === 2) ? cpfForYearGraduated(age, grossMonthly, bonus, A, cpfMode) : cpfForYear(age, grossMonthly, bonus, A);
+    employeeCPF = c.employeeCPF; employerCPF = c.employerCPF;
+    oa += c.oaAmt; ma += c.maAmt;
+    if(c.toAccount === 'sa') {
+      sa += c.saOrRaAmt;
+    } else {
+      ra += c.saOrRaAmt;
+      ({oa, ra} = capRaAtFrs(oa, ra, P.frs));
+    }
+  }
+  const nettYearly = grossYearly - employeeCPF;
+
+  // Medisave is capped at the Basic Healthcare Sum; any excess flows to SA (below 55) or RA (55+).
+  // For people with no CPF account at all (EP, no conversion set), none of this CPF machinery runs —
+  // balances simply stay untouched.
+  const bhs = getBasicHealthcareSum(year, age, S.lockedBhsRef);
+  if(cpfActive){
+    ({ma, sa, ra} = capMedisave(ma, sa, ra, age, bhs));
+    ({oa, ra} = capRaAtFrs(oa, ra, P.frs));
+
+    if(age === 55 && !S.raTransferred){
+      const transferSa = sa;
+      const need = Math.max(P.frs - transferSa, 0);
+      const transferOa = Math.min(oa, need);
+      ra += transferSa + transferOa;
+      oa -= transferOa;
+      sa = 0;
+      S.raTransferred = true;
+    }
+
+    const interest = computeCpfInterest(oa, sa, ma, ra, age, A);
+    oa += interest.oaInterest; sa += interest.saInterest; ma += interest.maInterest;
+    // RA stops earning interest once CPF LIFE payouts begin — under the Standard Plan, RA interest
+    // from that point belongs to the CPF LIFE public pool, not the member's own account.
+    if(!S.cpfLifeStarted) ra += interest.raInterest;
+
+    // Re-cap Medisave after interest crediting
+    ({ma, sa, ra} = capMedisave(ma, sa, ra, age, bhs));
+    ({oa, ra} = capRaAtFrs(oa, ra, P.frs));
+
+    // CPF OA becomes eligible for drawdown once the person is 55+ and their RA has reached their Full Retirement Sum
+    if(age >= 55 && ra >= P.frs) S.oaDrawdownUnlocked = true;
+
+    // At the CPF LIFE start age, RA's capital is annuitised into the CPF LIFE pool — balance resets to 0.
+    // Any further RA-bound contributions after this point (still working) accumulate afresh from
+    // zero, without interest, and are flagged with an asterisk in the ledger.
+    if(age >= P.cpfLife.startAge && !S.cpfLifeStarted){
+      ra = 0;
+      S.cpfLifeStarted = true;
+    }
+  }
+
+  // CPF-OA housing loan deduction — simulates using OA to service a mortgage instalment.
+  // If OA runs short, the remaining instalment falls through to a cash expense instead.
+  let oaLoanFromOa = 0, oaLoanCashShortfall = 0;
+  if(cpfActive){
+    const L = P.cpfOaLoan;
+    const loanActive = L.amount && year >= (L.startYear || state.meta.currentYear) && year <= (L.endYear || 9999);
+    if(loanActive){
+      const loanAmt = L.freq === 'monthly' ? L.amount*12 : L.amount;
+      oaLoanFromOa = Math.min(oa, loanAmt);
+      oa -= oaLoanFromOa;
+      oaLoanCashShortfall = loanAmt - oaLoanFromOa;
+    }
+  }
+
+  // Shield plan
+  const shield = getShieldPremium(P, age);
+  const medisavePay = Math.min(ma, shield.medisave);
+  ma -= medisavePay;
+  const medisaveShortfall = shield.medisave - medisavePay;
+  const shieldCash = shield.cash + medisaveShortfall;
+
+  S.oa = oa; S.sa = sa; S.ma = ma; S.ra = ra;
+
+  // SRS: contributes/grows while active; once drawdown starts, growth stops and the frozen
+  // balance is paid out in 10 equal yearly instalments into the household's liquid cash.
+  const R = P.srs;
+  let srsContribution = 0, srsWithdrawal = 0;
+  if(!S.srsDrawdownStarted){
+    const contribActive = R.contributionAmount && year <= (R.contributionEndYear || 9999);
+    if(contribActive){
+      srsContribution = R.contributionFreq === 'monthly' ? R.contributionAmount*12 : R.contributionAmount;
+    }
+    S.srsValue = S.srsValue * (1 + (R.growthPct||0)/100) + srsContribution;
+    if(year >= S.srsEffectiveDrawStartYear){
+      S.srsDrawdownStarted = true;
+      S.srsAnnualDrawdown = S.srsValue / 10;
+      S.srsDrawdownYearsRemaining = 10;
+    }
+  }
+  if(S.srsDrawdownStarted && S.srsDrawdownYearsRemaining > 0){
+    srsWithdrawal = Math.min(S.srsAnnualDrawdown, S.srsValue);
+    S.srsValue -= srsWithdrawal;
+    S.srsDrawdownYearsRemaining -= 1;
+  }
+
+  const everHadCpf = P.meta.residency !== 'EP' || !!P.income.epCpfStartYear;
+  const cpfLifePayout = (everHadCpf && age >= P.cpfLife.startAge) ? (P.cpfLife.monthlyPayout||0)*12 : 0;
+
+  return { age, phase, grossMonthly, grossYearly, employeeCPF, employerCPF, nettYearly, cpfActive, everHadCpf, bhs,
+           oaLoanFromOa, oaLoanCashShortfall, shieldCash, srsContribution, srsWithdrawal, cpfLifePayout };
+}
+
 function computeLedger(){
   const rows = [];
   const assetNumbers = getAssetNumberMap();
-  let oa = state.cpfStart.oa||0, sa = state.cpfStart.sa||0, ma = state.cpfStart.ma||0, ra = state.cpfStart.ra||0;
+  const people = getPeople();
+  const multi = people.length > 1;
+  const Y0 = state.meta.currentYear;
   let cash = state.cash.startingBalance||0;
-  let raTransferred = state.meta.currentAge >= 55;
-  let oaDrawdownUnlocked = false;
-  let cpfLifeStarted = false;
-  const lockedBhsRef = { value: null };
   const investState = {}; state.investments.forEach(inv => investState[inv.id] = { value: inv.initialCapital||0 });
   const policyState = {}; state.policies.forEach(p => policyState[p.id] = { value: p.currentValue||0, ended:false });
-  let srsValue = state.srs.currentValue||0;
-  let srsDrawdownStarted = false, srsDrawdownYearsRemaining = 0, srsAnnualDrawdown = 0;
-  const srsRawDrawStartYear = state.meta.currentYear + ((state.srs.drawStartAge||63) - state.meta.currentAge);
-  const srsEffectiveDrawStartYear = state.srs.contributionEndYear ? Math.max(srsRawDrawStartYear, state.srs.contributionEndYear) : srsRawDrawStartYear;
 
-  for(let age = state.meta.currentAge, year = state.meta.currentYear; age <= state.meta.endAge; age++, year++){
+  // Running balances and flags for each person (CPF accounts, CPF LIFE / OA-unlock / BHS-lock state, SRS pocket).
+  const ps = people.map(P => {
+    const srsRawDrawStartYear = Y0 + ((P.srs.drawStartAge||63) - P.meta.currentAge);
+    return {
+      oa: P.cpfStart.oa||0, sa: P.cpfStart.sa||0, ma: P.cpfStart.ma||0, ra: P.cpfStart.ra||0,
+      raTransferred: P.meta.currentAge >= 55,
+      oaDrawdownUnlocked: false,
+      cpfLifeStarted: false,
+      lockedBhsRef: { value: null },
+      srsValue: P.srs.currentValue||0,
+      srsDrawdownStarted: false, srsDrawdownYearsRemaining: 0, srsAnnualDrawdown: 0,
+      srsEffectiveDrawStartYear: P.srs.contributionEndYear ? Math.max(srsRawDrawStartYear, P.srs.contributionEndYear) : srsRawDrawStartYear
+    };
+  });
+
+  const horizonYear = getHorizonYear(people);
+  for(let year = Y0; year <= horizonYear; year++){
     const openingCash = cash;
-    const phase = getIncomePhase(year);
-    const grossMonthly = getGrossMonthly(year);
-    const bonus = phase === 'retired' ? 0 : grossMonthly * (state.income.bonusMonths||0);
-    const grossYearly = grossMonthly*12 + bonus;
-
-    // Determine CPF treatment this year. SC/PR always contribute at full rates.
-    // EP holders have no CPF at all, unless a "CPF start year" is set (simulating a PR conversion),
-    // in which case graduated 1st/2nd-year PR rates apply before full rates kick in from year 3.
-    let cpfActive = false, cpfMode = 'full';
-    if(state.meta.residency === 'SC' || state.meta.residency === 'PR'){
-      cpfActive = true;
-    } else if(state.meta.residency === 'EP' && state.income.epCpfStartYear && year >= state.income.epCpfStartYear){
-      cpfActive = true;
-      const yearsIntoCpf = year - state.income.epCpfStartYear + 1;
-      cpfMode = yearsIntoCpf === 1 ? 1 : yearsIntoCpf === 2 ? 2 : 'full';
-    }
-
-    let employeeCPF=0, employerCPF=0;
-    if(cpfActive && phase !== 'retired'){
-      const c = (cpfMode === 1 || cpfMode === 2) ? cpfForYearGraduated(age, grossMonthly, bonus, state.assumptions, cpfMode) : cpfForYear(age, grossMonthly, bonus, state.assumptions);
-      employeeCPF = c.employeeCPF; employerCPF = c.employerCPF;
-      oa += c.oaAmt; ma += c.maAmt;
-      if(c.toAccount === 'sa') {
-        sa += c.saOrRaAmt;
-      } else {
-        ra += c.saOrRaAmt;
-        ({oa, ra} = capRaAtFrs(oa, ra, state.assumptions.frsTarget));
-      }
-    }
-    const nettYearly = grossYearly - employeeCPF;
-
-    // Medisave is capped at the Basic Healthcare Sum; any excess flows to SA (below 55) or RA (55+).
-    // For clients with no CPF account at all (EP, no conversion set), none of this CPF machinery runs —
-    // balances simply stay untouched.
-    const bhs = getBasicHealthcareSum(year, age, lockedBhsRef);
-    if(cpfActive){
-      ({ma, sa, ra} = capMedisave(ma, sa, ra, age, bhs));
-      ({oa, ra} = capRaAtFrs(oa, ra, state.assumptions.frsTarget));
-
-      if(age === 55 && !raTransferred){
-        const transferSa = sa;
-        const need = Math.max(state.assumptions.frsTarget - transferSa, 0);
-        const transferOa = Math.min(oa, need);
-        ra += transferSa + transferOa;
-        oa -= transferOa;
-        sa = 0;
-        raTransferred = true;
-      }
-
-      const interest = computeCpfInterest(oa, sa, ma, ra, age, state.assumptions);
-      oa += interest.oaInterest; sa += interest.saInterest; ma += interest.maInterest;
-      // RA stops earning interest once CPF LIFE payouts begin — under the Standard Plan, RA interest
-      // from that point belongs to the CPF LIFE public pool, not the member's own account.
-      if(!cpfLifeStarted) ra += interest.raInterest;
-
-      // Re-cap Medisave after interest crediting
-      ({ma, sa, ra} = capMedisave(ma, sa, ra, age, bhs));
-      ({oa, ra} = capRaAtFrs(oa, ra, state.assumptions.frsTarget));
-
-      // CPF OA becomes eligible for drawdown once the client is 55+ and RA has reached the Full Retirement Sum
-      if(age >= 55 && ra >= state.assumptions.frsTarget) oaDrawdownUnlocked = true;
-
-      // At the CPF LIFE start age, RA's capital is annuitised into the CPF LIFE pool — balance resets to 0.
-      // Any further RA-bound contributions after this point (client still working) accumulate afresh from
-      // zero, without interest, and are flagged with an asterisk in the ledger.
-      if(age >= state.cpfLife.startAge && !cpfLifeStarted){
-        ra = 0;
-        cpfLifeStarted = true;
-      }
-    }
-
-    // CPF-OA housing loan deduction — simulates using OA to service a mortgage instalment.
-    // If OA runs short, the remaining instalment falls through to a cash expense instead.
-    let oaLoanFromOa = 0, oaLoanCashShortfall = 0;
-    if(cpfActive){
-      const loanActive = state.cpfOaLoan.amount && year >= (state.cpfOaLoan.startYear || state.meta.currentYear) && year <= (state.cpfOaLoan.endYear || 9999);
-      if(loanActive){
-        const loanAmt = state.cpfOaLoan.freq === 'monthly' ? state.cpfOaLoan.amount*12 : state.cpfOaLoan.amount;
-        oaLoanFromOa = Math.min(oa, loanAmt);
-        oa -= oaLoanFromOa;
-        oaLoanCashShortfall = loanAmt - oaLoanFromOa;
-      }
-    }
+    const py = people.map((P, i) => stepPerson(P, ps[i], year));
+    const sumPy = fn => py.reduce((a, p) => a + fn(p), 0);
 
     // Investments — grow, pay/reinvest dividends, take contributions (values held on investState; totals finalised after drawdown)
     let investDividendCash=0, investContribution=0;
@@ -992,54 +1056,36 @@ function computeLedger(){
       st.value = Math.max(value,0);
     }
 
-    // Shield plan
-    const shield = getShieldPremium(age);
-    const medisavePay = Math.min(ma, shield.medisave);
-    ma -= medisavePay;
-    const medisaveShortfall = shield.medisave - medisavePay;
-    const shieldCash = shield.cash + medisaveShortfall;
-
-    // SRS: contributes/grows while active; once drawdown starts, growth stops and the frozen
-    // balance is paid out in 10 equal yearly instalments into the liquid cash pool.
-    let srsContribution = 0, srsWithdrawal = 0;
-    if(!srsDrawdownStarted){
-      const contribActive = state.srs.contributionAmount && year <= (state.srs.contributionEndYear || 9999);
-      if(contribActive){
-        srsContribution = state.srs.contributionFreq === 'monthly' ? state.srs.contributionAmount*12 : state.srs.contributionAmount;
-      }
-      srsValue = srsValue * (1 + (state.srs.growthPct||0)/100) + srsContribution;
-      if(year >= srsEffectiveDrawStartYear){
-        srsDrawdownStarted = true;
-        srsAnnualDrawdown = srsValue / 10;
-        srsDrawdownYearsRemaining = 10;
-      }
-    }
-    if(srsDrawdownStarted && srsDrawdownYearsRemaining > 0){
-      srsWithdrawal = Math.min(srsAnnualDrawdown, srsValue);
-      srsValue -= srsWithdrawal;
-      srsDrawdownYearsRemaining -= 1;
-    }
+    // Household totals of the per-person cash items
+    const nettYearly = sumPy(p => p.nettYearly);
+    const shieldCash = sumPy(p => p.shieldCash);
+    const srsContribution = sumPy(p => p.srsContribution);
+    const srsWithdrawal = sumPy(p => p.srsWithdrawal);
+    const oaLoanFromOa = sumPy(p => p.oaLoanFromOa);
+    const oaLoanCashShortfall = sumPy(p => p.oaLoanCashShortfall);
+    const cpfLifePayout = sumPy(p => p.cpfLifePayout);
 
     const rentalIncome = sumRental(year);
     const otherIncomeAmt = sumOtherIncome(year);
     const generalExp = sumGeneralExpenses(year);
     const fixedExp = sumFixedExpenses(year);
-    const everHadCpf = state.meta.residency !== 'EP' || !!state.income.epCpfStartYear;
-    const cpfLifePayout = (everHadCpf && age >= state.cpfLife.startAge) ? (state.cpfLife.monthlyPayout||0)*12 : 0;
 
     const totalCashIncome = nettYearly + rentalIncome + otherIncomeAmt + investDividendCash + policyCouponCash + policyMaturityCash + cpfLifePayout + srsWithdrawal;
     const totalCashExpenses = generalExp + fixedExp + shieldCash + investContribution + policyPremium + srsContribution + oaLoanCashShortfall;
     const cashflow = totalCashIncome - totalCashExpenses;
     cash = openingCash * (1 + (state.cash.interestPct||0)/100) + cashflow;
 
-    // Drawdown: if liquid cash has run short, pull from sequenced assets to cover it.
-    // CPF OA is forcibly skipped unless the client is 55+ and RA has met the Full Retirement Sum.
+    // Drawdown: if household liquid cash has run short, pull from sequenced assets to cover it.
+    // Each person's CPF OA is forcibly skipped unless THAT person is 55+ and their RA has met their Full Retirement Sum.
     let drawdownTotal = 0;
     const drawdownDetail = [];
     if(cash < 0){
       let shortfall = -cash;
       const candidates = [];
-      if(state.drawdown.oaSequence) candidates.push({ type:'oa', seq:state.drawdown.oaSequence, label:'CPF OA' });
+      people.forEach((P, i) => {
+        const seq = i === 0 ? state.drawdown.oaSequence : state.drawdown.spouseOaSequence;
+        if(seq) candidates.push({ type:'oa', pi:i, seq, label: multi ? ('CPF OA (' + P.role + ')') : 'CPF OA' });
+      });
       state.investments.forEach(inv => { if(inv.drawdownSequence) candidates.push({ type:'investment', id:inv.id, seq:inv.drawdownSequence, label:inv.name||'Investment', liquidFromYear:inv.liquidFromYear||null }); });
       state.policies.forEach(p => { if(p.drawdownSequence) candidates.push({ type:'policy', id:p.id, seq:p.drawdownSequence, label:p.name||'Policy', liquidFromYear:p.liquidFromYear||null }); });
       candidates.sort((a,b) => a.seq - b.seq);
@@ -1048,8 +1094,8 @@ function computeLedger(){
         if(c.type !== 'oa' && c.liquidFromYear && year < c.liquidFromYear) continue;
         let available = 0;
         if(c.type === 'oa'){
-          if(age < 55 || !oaDrawdownUnlocked) continue;
-          available = oa;
+          if(py[c.pi].age < 55 || !ps[c.pi].oaDrawdownUnlocked) continue;
+          available = ps[c.pi].oa;
         } else if(c.type === 'investment'){
           available = investState[c.id].value;
         } else if(c.type === 'policy'){
@@ -1057,7 +1103,7 @@ function computeLedger(){
         }
         const draw = Math.min(available, shortfall);
         if(draw <= 0) continue;
-        if(c.type === 'oa') oa -= draw;
+        if(c.type === 'oa') ps[c.pi].oa -= draw;
         else if(c.type === 'investment') investState[c.id].value -= draw;
         else if(c.type === 'policy') policyState[c.id].value -= draw;
         cash += draw; shortfall -= draw; drawdownTotal += draw;
@@ -1081,33 +1127,60 @@ function computeLedger(){
       return { id:p.id, name:p.name, value:v };
     });
 
-    const saOrRa = (raTransferred || (cpfActive && age >= 55)) ? ra : sa;
-    const saOrRaLabel = (raTransferred || (cpfActive && age >= 55)) ? 'RA' : 'SA';
-    const cpfTotal = oa + saOrRa + ma;
+    // Per-person CPF / SRS picture after drawdown
+    const peopleRows = people.map((P, i) => {
+      const S = ps[i], p = py[i];
+      const showRa = (S.raTransferred || (p.cpfActive && p.age >= 55));
+      const saOrRa = showRa ? S.ra : S.sa;
+      return {
+        key:P.key, role:P.role, age:p.age, phase:p.phase,
+        grossMonthly:p.grossMonthly, grossYearly:p.grossYearly, employeeCPF:p.employeeCPF, employerCPF:p.employerCPF, nettYearly:p.nettYearly,
+        cpfLifePayout:p.cpfLifePayout, srsWithdrawal:p.srsWithdrawal, srsContribution:p.srsContribution,
+        shieldCash:p.shieldCash, oaLoanFromOa:p.oaLoanFromOa, oaLoanCashShortfall:p.oaLoanCashShortfall,
+        oa:S.oa, saOrRa, saOrRaLabel: showRa ? 'RA' : 'SA', ma:S.ma, ra:S.ra,
+        cpfTotal: S.oa + saOrRa + S.ma, bhs:p.bhs,
+        oaDrawdownUnlocked:S.oaDrawdownUnlocked, cpfLifeStarted:S.cpfLifeStarted,
+        srsValue:S.srsValue, everHadCpf:p.everHadCpf,
+        liquidOa: (p.age >= 55 && p.everHadCpf) ? S.oa : 0,
+        srsRiskOn: P.srs.riskBucket === 'risk-on' ? S.srsValue : 0,
+        srsRiskOff: P.srs.riskBucket === 'risk-on' ? 0 : S.srsValue
+      };
+    });
+    const sumPr = fn => peopleRows.reduce((a, p) => a + fn(p), 0);
+    const oa = sumPr(p => p.oa), saOrRa = sumPr(p => p.saOrRa), ma = sumPr(p => p.ma), ra = sumPr(p => p.ra);
+    const cpfTotal = sumPr(p => p.cpfTotal);
+    const srsValue = sumPr(p => p.srsValue);
+    const labels = peopleRows.map(p => p.saOrRaLabel);
+    const saOrRaLabel = labels.every(l => l === labels[0]) ? labels[0] : 'SA/RA';
+    const phases = peopleRows.map(p => p.phase);
+    const phase = phases.every(x => x === 'retired') ? 'retired' : (phases.includes('career') ? 'career' : 'bridge');
 
     // Risk allocation: cash above the emergency reserve, CPF OA and SA/RA count as risk-off.
     // Medisave and the emergency reserve itself are excluded — they aren't allocatable assets.
     const emergencyReserveTarget = (state.cash.emergencyMonths||0) * (totalCashExpenses/12);
-    const liquidAssets = cash + ((age >= 55 && everHadCpf) ? oa : 0);
+    const liquidAssets = cash + sumPr(p => p.liquidOa);
     const cashAboveReserve = Math.max(cash - emergencyReserveTarget, 0);
-    const srsRiskOn = state.srs.riskBucket === 'risk-on' ? srsValue : 0;
-    const srsRiskOff = state.srs.riskBucket === 'risk-on' ? 0 : srsValue;
-    const riskOn = investRiskOn + policyRiskOn + srsRiskOn;
-    const riskOff = cashAboveReserve + oa + saOrRa + investRiskOff + policyRiskOff + srsRiskOff;
+    const riskOn = investRiskOn + policyRiskOn + sumPr(p => p.srsRiskOn);
+    const riskOff = cashAboveReserve + oa + saOrRa + investRiskOff + policyRiskOff + sumPr(p => p.srsRiskOff);
     const netWorth = cash + oa + saOrRa + ma + investTotal + policyTotal + srsValue;
 
-    rows.push({
-      age, year, phase,
-      grossMonthly, grossYearly, employeeCPF, employerCPF, nettYearly,
+    const row = {
+      age: peopleRows[0].age, year, phase,
+      grossMonthly: sumPr(p => p.grossMonthly), grossYearly: sumPr(p => p.grossYearly),
+      employeeCPF: sumPr(p => p.employeeCPF), employerCPF: sumPr(p => p.employerCPF), nettYearly,
       rentalIncome, otherIncomeAmt, investDividendCash, policyCouponCash, policyMaturityCash, cpfLifePayout, srsWithdrawal,
       totalCashIncome, generalExp, fixedExp, shieldCash, investContribution, policyPremium, srsContribution, oaLoanFromOa, oaLoanCashShortfall, totalCashExpenses,
       cashflow, openingCash, drawdownTotal, drawdownDetail, cash,
       emergencyReserveTarget, cashAboveReserve, liquidAssets,
-      oa, saOrRa, saOrRaLabel, ma, ra, cpfTotal, bhs, oaDrawdownUnlocked, cpfLifeStarted,
+      oa, saOrRa, saOrRaLabel, ma, ra, cpfTotal, bhs: peopleRows[0].bhs,
+      oaDrawdownUnlocked: peopleRows.some(p => p.oaDrawdownUnlocked), cpfLifeStarted: peopleRows.some(p => p.cpfLifeStarted),
       investDetails, investTotal, policyDetails, policyTotal, srsValue, cashSources,
       riskOn, riskOff, netWorth,
-      shortfall: cash < 0
-    });
+      shortfall: cash < 0,
+      people: peopleRows
+    };
+    if(multi) row.age2 = peopleRows[1].age;
+    rows.push(row);
   }
   return rows;
 }
@@ -1150,6 +1223,7 @@ function buildNav(){
   });
 }
 function showTab(id){
+  window.scrollTo(0, 0);
   document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
   document.getElementById('panel-'+id).classList.add('active');
   document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('active', b.dataset.tab===id));
@@ -1317,6 +1391,7 @@ function renderAllListEditors(){
   renderListEditor('investmentsEditor', state.investments, investmentSchema, {addLabel:'+ Add investment', emptyText:'No investments added.', getIndex:(item)=>getAssetNumberMap()[item.id], newItem:()=>({id:uid(),name:'',assetStatus:'existing',startYear:state.meta.currentYear,initialCapital:0,contribAmount:0,contribFreq:'monthly',contribEndYear:null,growthPct:5,dividendPct:0,dividendPayout:false,riskBucket:'risk-on',drawdownSequence:null,liquidFromYear:null})});
   renderListEditor('policiesEditor', state.policies, policySchema, {addLabel:'+ Add policy', emptyText:'No insurance policies added.', getIndex:(item)=>getAssetNumberMap()[item.id], newItem:()=>({id:uid(),name:'',assetStatus:'existing',startYear:state.meta.currentYear,currentValue:0,premiumAmount:0,premiumFreq:'yearly',premiumEndYear:null,growthPct:3,maturityYear:null,maturityValue:null,couponStartYear:null,couponEndYear:null,couponAmount:0,couponType:'level',couponIncrementPct:0,riskBucket:'risk-off',drawdownSequence:null,liquidFromYear:null})});
   renderListEditor('shieldEditor', state.shieldBands, shieldSchema, {addLabel:'+ Add age band', emptyText:'No premium table entered yet.', newItem:()=>({id:uid(),minAge:0,maxAge:99,cashPremium:0,medisavePremium:0})});
+  renderListEditor('shieldEditorSpouse', state.spouse.shieldBands, shieldSchema, {addLabel:'+ Add age band', emptyText:'No premium table entered yet.', newItem:()=>({id:uid(),minAge:0,maxAge:99,cashPremium:0,medisavePremium:0})});
   renderListEditor('generalExpEditor', state.generalExpenses, generalExpSchema, {addLabel:'+ Add expense', emptyText:'No general expenses added.', newItem:()=>({id:uid(),name:'',amount:0,freq:'monthly',startYear:state.meta.currentYear,endYear:null})});
   renderListEditor('fixedExpEditor', state.fixedExpenses, fixedExpSchema, {addLabel:'+ Add fixed expense', emptyText:'No fixed expenses added.', newItem:()=>({id:uid(),name:'',amount:0,freq:'yearly',startYear:state.meta.currentYear,endYear:null})});
   renderListEditor('cashDetailEditor', state.cashDetail, cashDetailSchema, {addLabel:'+ Add account', emptyText:'No accounts recorded.', newItem:()=>({id:uid(),bank:'',account:'',balance:0,interestPct:0})});
@@ -1326,12 +1401,17 @@ function renderDrawdownTab(){
   const container = document.getElementById('drawdownEditor');
   container.innerHTML = '';
   const assetNumbers = getAssetNumberMap();
+  const people = getPeople();
+  const multi = people.length > 1;
   const items = [];
-  items.push({ label:'CPF Ordinary Account (OA)', type:'CPF', getSeq:()=>state.drawdown.oaSequence, setSeq:v=>state.drawdown.oaSequence=v, note:'Skipped until age 55+ and RA ≥ Full Retirement Sum' });
+  const nameOf = (P) => (P.meta.clientName || '').trim();
+  items.push({ label: multi ? ('CPF OA — Client' + (nameOf(people[0]) ? ' (' + nameOf(people[0]) + ')' : '')) : 'CPF Ordinary Account (OA)', type:'CPF', getSeq:()=>state.drawdown.oaSequence, setSeq:v=>state.drawdown.oaSequence=v, note:'Skipped until age 55+ and RA ≥ Full Retirement Sum' });
+  if(multi) items.push({ label: 'CPF OA — Spouse' + (nameOf(people[1]) ? ' (' + nameOf(people[1]) + ')' : ''), type:'CPF', getSeq:()=>state.drawdown.spouseOaSequence, setSeq:v=>state.drawdown.spouseOaSequence=v, note:'Skipped until the spouse is 55+ and their RA ≥ their Full Retirement Sum' });
+  const baseCount = items.length;
   state.investments.forEach(inv => items.push({ label: '#' + assetNumbers[inv.id] + ' ' + (inv.name || 'Untitled investment'), type:'Investment', getSeq:()=>inv.drawdownSequence, setSeq:v=>inv.drawdownSequence=v, note: (assetHasCashflow(inv,'investment') ? '💰 Already pays dividends to cash. ' : '') + (inv.liquidFromYear ? ('Liquid from ' + inv.liquidFromYear) : '') }));
   state.policies.forEach(p => items.push({ label: '#' + assetNumbers[p.id] + ' ' + (p.name || 'Untitled policy'), type:'Policy', getSeq:()=>p.drawdownSequence, setSeq:v=>p.drawdownSequence=v, note: (assetHasCashflow(p,'policy') ? '💰 Already pays coupons/maturity. ' : '') + (p.liquidFromYear ? ('Liquid from ' + p.liquidFromYear + '. ') : '') + 'Treated as a partial surrender' }));
 
-  if(items.length === 1){
+  if(items.length === baseCount){
     const empty = document.createElement('div');
     empty.className = 'empty-row';
     empty.textContent = 'Add investments or policies on their own tabs to include them here.';
@@ -1364,58 +1444,218 @@ function renderDrawdownTab(){
 }
 
 /* =========================================================================
+   PER-PERSON FORM SECTIONS — one template, rendered for the client (ids "f-…") and the spouse (ids "s-…").
+   In single-client mode the spouse column is hidden by CSS and the page looks exactly as before.
+   ========================================================================= */
+function pfxOf(who){ return who === 'client' ? 'f-' : 's-'; }
+function nounOf(who){ return who === 'client' ? 'client' : 'spouse'; }
+function capOf(s){ return s.charAt(0).toUpperCase() + s.slice(1); }
+function badgeHtml(who){
+  return '<div class="person-badge p-' + who + '">' + capOf(nounOf(who)) + '<span class="nm" data-name-for="' + who + '"></span></div>';
+}
+function fld(label, id, o){
+  o = o || {};
+  let input;
+  if(o.options){
+    input = '<select id="' + id + '">' + o.options.map(x => '<option value="' + x[0] + '">' + x[1] + '</option>').join('') + '</select>';
+  } else {
+    input = '<input type="' + (o.type || 'number') + '" id="' + id + '"' +
+      (o.step ? ' step="' + o.step + '"' : '') + (o.min !== undefined ? ' min="' + o.min + '"' : '') + (o.max !== undefined ? ' max="' + o.max + '"' : '') +
+      (o.placeholder ? ' placeholder="' + o.placeholder + '"' : '') + '>';
+  }
+  return '<div class="field"><label>' + label + '</label>' + input + (o.hint ? '<span class="hint">' + o.hint + '</span>' : '') + '</div>';
+}
+const RESIDENCY_OPTIONS = [['SC','Singapore Citizen'],['PR','Permanent Resident (3rd yr+, full rates)'],['EP','Employment Pass / foreign worker (no CPF)']];
+
+function detailsCardHtml(who){
+  const f = pfxOf(who), n = nounOf(who), isC = who === 'client';
+  return '<div class="card">' + badgeHtml(who) +
+    '<div class="card-title">' + capOf(n) + ' details</div>' +
+    '<div class="card-desc">' + (isC ? 'Basic identifiers used to anchor the projection.' : 'The spouse\'s own age, residency and projection horizon.') + '</div>' +
+    '<div class="grid">' +
+      fld(capOf(n) + ' name', f + 'clientName', {type:'text', placeholder: isC ? 'e.g. Tan Wei Ming' : 'e.g. Lim Mei Ling'}) +
+      fld('Current age', f + 'currentAge', {min:0, max:99}) +
+      (isC ? fld('Current year', 'f-currentYear', {hint:'<span class="hh-only">Shared by both spouses</span>'}) : '') +
+      fld('Project until age', f + 'endAge', {min:1, max:120, hint: isC ? 'Typically life expectancy, e.g. 99' : 'The projection runs to the later of the two end ages'}) +
+      fld('Residency status', f + 'residency', {options:RESIDENCY_OPTIONS}) +
+    '</div>' +
+    '<div class="subtle-panel" id="' + f + 'epCpfPanel" style="display:none;"><div class="grid">' +
+      fld('Year CPF contributions begin (optional)', f + 'epCpfStartYear', {hint:'Simulates gaining PR status. Leave blank if the ' + n + ' stays on EP with no CPF throughout. Graduated 1st/2nd-year PR rates apply automatically, then full rates from year 3.'}) +
+    '</div></div>' +
+  '</div>';
+}
+function incomeCardHtml(who){
+  const f = pfxOf(who), n = nounOf(who);
+  return '<div class="card">' + badgeHtml(who) +
+    '<div class="card-title">Employment income</div>' +
+    '<div class="card-desc">Base salary, bonus, and when it changes.</div>' +
+    '<div class="grid">' +
+      fld('Gross base monthly income ($)', f + 'grossMonthly', {step:50}) +
+      fld('Annual increase in base income (%)', f + 'incomeGrowth', {step:0.1}) +
+      fld('Bonus (months of base salary / yr)', f + 'bonusMonths', {step:0.1}) +
+      fld('Year ' + n + ' fully stops working', f + 'retirementYear', {hint:'Used unless the bridge phase below is enabled'}) +
+    '</div>' +
+    '<div class="divider"></div>' +
+    '<div class="checkbox-row"><input type="checkbox" id="' + f + 'bridgeEnabled"><label for="' + f + 'bridgeEnabled" style="font-weight:600;">' + capOf(n) + ' will step down to a lower income for a period before fully retiring</label></div>' +
+    '<div class="subtle-panel" id="' + f + 'bridgePanel">' +
+      '<div class="grid">' +
+        fld('Step-down starts (year)', f + 'bridgeStart') +
+        fld('Step-down ends (year)', f + 'bridgeEnd', {hint:'Full retirement begins the year after this'}) +
+        fld('How is the lower income set?', f + 'bridgeMode', {options:[['absolute','Flat monthly amount'],['percent','% decrease from projected salary']]}) +
+        fld('Annual increase during step-down (%)', f + 'bridgeGrowth', {step:0.1}) +
+      '</div>' +
+      '<div class="grid" id="' + f + 'bridgeAbsoluteFields" style="margin-top:10px;">' + fld('Lower monthly income during step-down ($)', f + 'bridgeIncome', {step:50}) + '</div>' +
+      '<div class="grid" id="' + f + 'bridgePercentFields" style="margin-top:10px; display:none;">' + fld('Decrease from projected salary (%)', f + 'bridgeDecreasePct', {step:1, hint:'e.g. 40 means the ' + n + ' earns 40% less than their salary would otherwise be that year'}) + '</div>' +
+    '</div>' +
+  '</div>';
+}
+function balancesCardHtml(who){
+  const f = pfxOf(who), n = nounOf(who);
+  return '<div class="card">' + badgeHtml(who) +
+    '<div class="card-title">Existing CPF balances (today)</div>' +
+    '<div class="card-desc">If the ' + n + ' is already 55 or older, enter their Retirement Account balance and leave Special Account at 0 (SA closes at 55).</div>' +
+    '<div class="grid">' +
+      fld('Ordinary Account (OA)', f + 'cpfOA', {step:100}) +
+      fld('Special Account (SA)', f + 'cpfSA', {step:100}) +
+      fld('Retirement Account (RA)', f + 'cpfRA', {step:100}) +
+      fld('Medisave Account (MA)', f + 'cpfMA', {step:100}) +
+    '</div>' +
+  '</div>';
+}
+function loanCardHtml(who){
+  const f = pfxOf(who);
+  return '<div class="card">' + badgeHtml(who) +
+    '<div class="card-title">CPF-OA housing loan deduction</div>' +
+    '<div class="card-desc">Simulates using CPF-OA to service a mortgage instalment — very common for Singapore households. If OA runs short in a given year, the remaining instalment automatically falls through to a cash expense instead.<span class="hh-only"> For a joint loan, enter each person\'s own OA share on their side.</span></div>' +
+    '<div class="grid">' +
+      fld('OA deduction amount ($)', f + 'oaLoanAmount', {step:10}) +
+      fld('Frequency', f + 'oaLoanFreq', {options:[['monthly','Monthly'],['yearly','Yearly']]}) +
+      fld('Loan starts (year)', f + 'oaLoanStart') +
+      fld('Loan ends (year)', f + 'oaLoanEnd', {hint:'This is the loan duration — leave blank for an open-ended deduction'}) +
+    '</div>' +
+  '</div>';
+}
+function shieldCardHtml(who){
+  const n = nounOf(who);
+  return '<div class="card">' + badgeHtml(who) +
+    '<div class="card-title">Integrated Shield Plan &amp; riders — premium by age</div>' +
+    '<div class="card-desc">Enter the insurer\'s published premium table (cash and Medisave-payable portions) by age band. Update this whenever the insurer republishes rates — usually available as a PDF or table on the insurer\'s site. Medisave premiums are drawn from the ' + n + '\'s MA first; any shortfall is added to cash expenses automatically.</div>' +
+    '<div class="list-editor-wrap" id="' + (who === 'client' ? 'shieldEditor' : 'shieldEditorSpouse') + '"></div>' +
+  '</div>';
+}
+function cpfLifeCardHtml(who){
+  const f = pfxOf(who), n = nounOf(who);
+  return '<div class="card">' + badgeHtml(who) +
+    '<div class="card-title">CPF LIFE</div>' +
+    '<div class="card-desc">Enter the ' + n + '\'s estimated monthly payout from the official CPF LIFE Estimator (cpf.gov.sg). This tool cannot calculate the actuarial payout itself. <b>Note:</b> from the start age below, CPF RA balance resets to $0 in the ledger regardless of what you enter here — RA capital gets annuitised into the CPF LIFE pool under the Standard Plan. If you leave the payout at $0, the ledger will show RA emptying out with nothing replacing it, which will understate the ' + n + '\'s retirement income — make sure a real payout figure is entered once this age is reached.</div>' +
+    '<div class="grid">' +
+      fld('Estimated monthly CPF LIFE payout ($)', f + 'cpfLifePayout', {step:10}) +
+      fld('Payout starts at age', f + 'cpfLifeStart', {min:65, max:70}) +
+    '</div>' +
+  '</div>';
+}
+function srsCardHtml(who){
+  const f = pfxOf(who), n = nounOf(who);
+  return '<div class="card">' + badgeHtml(who) +
+    '<div class="card-title">SRS (Supplementary Retirement Scheme)</div>' +
+    '<div class="card-desc">Contribution limits differ for non-Singaporeans/PRs vs. Singaporeans/PRs — enter whatever figure is correct for this ' + n + '. Once drawdown starts, growth stops and the balance is auto-divided into 10 equal yearly withdrawals into liquid cash, per the mandatory 10-year drawdown rule.</div>' +
+    '<div class="grid">' +
+      fld('Existing SRS account value ($)', f + 'srsValue', {step:100}) +
+      fld('SRS investment growth (%/yr)', f + 'srsGrowth', {step:0.1}) +
+      fld('SRS contribution ($)', f + 'srsContribution', {step:100}) +
+      fld('Contribution frequency', f + 'srsContribFreq', {options:[['yearly','Yearly'],['monthly','Monthly']]}) +
+      fld('Contribution ceases (year)', f + 'srsContribEndYear') +
+      fld('Age to start drawing SRS', f + 'srsDrawAge', {hint:'Auto-pushed later if contributions haven\'t ceased by then'}) +
+      fld('Risk bucket', f + 'srsRiskBucket', {options:[['risk-on','Risk-on'],['risk-off','Risk-off']]}) +
+    '</div>' +
+  '</div>';
+}
+function buildPersonSections(){
+  const pair = (fn, stack) => '<div class="person-pair' + (stack ? ' stack' : '') + '"><div class="p-col p-client">' + fn('client') + '</div><div class="p-col p-spouse">' + fn('spouse') + '</div></div>';
+  document.getElementById('hostDetails').innerHTML = pair(detailsCardHtml);
+  document.getElementById('hostIncome').innerHTML = pair(incomeCardHtml);
+  document.getElementById('hostBalances').innerHTML = pair(balancesCardHtml);
+  document.getElementById('hostLoan').innerHTML = pair(loanCardHtml);
+  document.getElementById('hostShield').innerHTML = pair(shieldCardHtml, true);
+  document.getElementById('hostCpfLife').innerHTML = pair(cpfLifeCardHtml);
+  document.getElementById('hostSrs').innerHTML = pair(srsCardHtml);
+}
+
+/* =========================================================================
    BINDING: simple fields
    ========================================================================= */
-const BINDINGS = [
-  ['f-clientName', ['meta','clientName'], 'text'],
-  ['f-currentAge', ['meta','currentAge'], 'number'],
+// Household-wide fields (one copy)
+const SHARED_BINDINGS = [
+  ['f-householdEnabled', ['household','enabled'], 'checkbox'],
   ['f-currentYear', ['meta','currentYear'], 'number'],
-  ['f-endAge', ['meta','endAge'], 'number'],
-  ['f-residency', ['meta','residency'], 'text'],
   ['f-inflation', ['assumptions','generalInflationPct'], 'number'],
   ['f-oaRate', ['assumptions','oaInterestPct'], 'number'],
   ['f-samaRate', ['assumptions','saMaRaInterestPct'], 'number'],
   ['f-frs', ['assumptions','frsTarget'], 'number'],
+  ['s-frs', ['spouse','frsTarget'], 'number'],
   ['f-bhs', ['assumptions','bhsAtStart'], 'number'],
   ['f-bhsGrowth', ['assumptions','bhsGrowthPct'], 'number'],
   ['f-owCeiling', ['assumptions','owCeilingMonthly'], 'number'],
   ['f-awCeiling', ['assumptions','awCeilingAnnual'], 'number'],
-  ['f-grossMonthly', ['income','grossBaseMonthly'], 'number'],
-  ['f-incomeGrowth', ['income','annualIncreasePct'], 'number'],
-  ['f-bonusMonths', ['income','bonusMonths'], 'number'],
-  ['f-retirementYear', ['income','retirementYear'], 'number'],
-  ['f-bridgeEnabled', ['income','bridge','enabled'], 'checkbox'],
-  ['f-bridgeStart', ['income','bridge','startYear'], 'number'],
-  ['f-bridgeEnd', ['income','bridge','endYear'], 'number'],
-  ['f-bridgeMode', ['income','bridge','mode'], 'text'],
-  ['f-bridgeIncome', ['income','bridge','monthlyIncome'], 'number'],
-  ['f-bridgeDecreasePct', ['income','bridge','decreasePct'], 'number'],
-  ['f-bridgeGrowth', ['income','bridge','annualIncreasePct'], 'number'],
-  ['f-epCpfStartYear', ['income','epCpfStartYear'], 'number'],
-  ['f-cpfOA', ['cpfStart','oa'], 'number'],
-  ['f-cpfSA', ['cpfStart','sa'], 'number'],
-  ['f-cpfRA', ['cpfStart','ra'], 'number'],
-  ['f-cpfMA', ['cpfStart','ma'], 'number'],
-  ['f-oaLoanAmount', ['cpfOaLoan','amount'], 'number'],
-  ['f-oaLoanFreq', ['cpfOaLoan','freq'], 'text'],
-  ['f-oaLoanStart', ['cpfOaLoan','startYear'], 'number'],
-  ['f-oaLoanEnd', ['cpfOaLoan','endYear'], 'number'],
   ['f-cashStart', ['cash','startingBalance'], 'number'],
   ['f-cashInterest', ['cash','interestPct'], 'number'],
   ['f-emergencyMonths', ['cash','emergencyMonths'], 'number'],
-  ['f-cpfLifePayout', ['cpfLife','monthlyPayout'], 'number'],
-  ['f-cpfLifeStart', ['cpfLife','startAge'], 'number'],
-  ['f-srsValue', ['srs','currentValue'], 'number'],
-  ['f-srsGrowth', ['srs','growthPct'], 'number'],
-  ['f-srsContribution', ['srs','contributionAmount'], 'number'],
-  ['f-srsContribFreq', ['srs','contributionFreq'], 'text'],
-  ['f-srsContribEndYear', ['srs','contributionEndYear'], 'number'],
-  ['f-srsDrawAge', ['srs','drawStartAge'], 'number'],
-  ['f-srsRiskBucket', ['srs','riskBucket'], 'text'],
 ];
+// Per-person fields: bound twice — to the client ("f-" + top-level path) and to the spouse ("s-" + path under state.spouse)
+const PERSON_BINDINGS = [
+  ['clientName', ['meta','clientName'], 'text'],
+  ['currentAge', ['meta','currentAge'], 'number'],
+  ['endAge', ['meta','endAge'], 'number'],
+  ['residency', ['meta','residency'], 'text'],
+  ['epCpfStartYear', ['income','epCpfStartYear'], 'number'],
+  ['grossMonthly', ['income','grossBaseMonthly'], 'number'],
+  ['incomeGrowth', ['income','annualIncreasePct'], 'number'],
+  ['bonusMonths', ['income','bonusMonths'], 'number'],
+  ['retirementYear', ['income','retirementYear'], 'number'],
+  ['bridgeEnabled', ['income','bridge','enabled'], 'checkbox'],
+  ['bridgeStart', ['income','bridge','startYear'], 'number'],
+  ['bridgeEnd', ['income','bridge','endYear'], 'number'],
+  ['bridgeMode', ['income','bridge','mode'], 'text'],
+  ['bridgeIncome', ['income','bridge','monthlyIncome'], 'number'],
+  ['bridgeDecreasePct', ['income','bridge','decreasePct'], 'number'],
+  ['bridgeGrowth', ['income','bridge','annualIncreasePct'], 'number'],
+  ['cpfOA', ['cpfStart','oa'], 'number'],
+  ['cpfSA', ['cpfStart','sa'], 'number'],
+  ['cpfRA', ['cpfStart','ra'], 'number'],
+  ['cpfMA', ['cpfStart','ma'], 'number'],
+  ['oaLoanAmount', ['cpfOaLoan','amount'], 'number'],
+  ['oaLoanFreq', ['cpfOaLoan','freq'], 'text'],
+  ['oaLoanStart', ['cpfOaLoan','startYear'], 'number'],
+  ['oaLoanEnd', ['cpfOaLoan','endYear'], 'number'],
+  ['cpfLifePayout', ['cpfLife','monthlyPayout'], 'number'],
+  ['cpfLifeStart', ['cpfLife','startAge'], 'number'],
+  ['srsValue', ['srs','currentValue'], 'number'],
+  ['srsGrowth', ['srs','growthPct'], 'number'],
+  ['srsContribution', ['srs','contributionAmount'], 'number'],
+  ['srsContribFreq', ['srs','contributionFreq'], 'text'],
+  ['srsContribEndYear', ['srs','contributionEndYear'], 'number'],
+  ['srsDrawAge', ['srs','drawStartAge'], 'number'],
+  ['srsRiskBucket', ['srs','riskBucket'], 'text'],
+];
+const BINDINGS = SHARED_BINDINGS
+  .concat(PERSON_BINDINGS.map(([id, path, t]) => ['f-' + id, path, t]))
+  .concat(PERSON_BINDINGS.map(([id, path, t]) => ['s-' + id, ['spouse'].concat(path), t]));
 function getPath(obj, path){ return path.reduce((o,k)=>o && o[k], obj); }
 function setPath(obj, path, value){ let o = obj; for(let i=0;i<path.length-1;i++) o = o[path[i]]; o[path[path.length-1]] = value; }
 
+function applyHouseholdUI(){
+  document.body.classList.toggle('hh', isHousehold());
+}
+// Show/hide the panels that depend on a person's own choices (step-down phase, EP-to-PR start year)
+function refreshPersonPanels(){
+  [['f-', state], ['s-', state.spouse]].forEach(([f, P]) => {
+    const show = (id, disp) => { const el = document.getElementById(f + id); if(el) el.style.display = disp; };
+    show('bridgePanel', P.income.bridge.enabled ? 'block' : 'none');
+    show('bridgeAbsoluteFields', P.income.bridge.mode === 'percent' ? 'none' : 'grid');
+    show('bridgePercentFields', P.income.bridge.mode === 'percent' ? 'grid' : 'none');
+    show('epCpfPanel', P.meta.residency === 'EP' ? 'block' : 'none');
+  });
+}
 function populateFields(){
   BINDINGS.forEach(([elId, path, type]) => {
     const el = document.getElementById(elId);
@@ -1424,10 +1664,8 @@ function populateFields(){
     if(type === 'checkbox') el.checked = !!val;
     else el.value = (val === null || val === undefined) ? '' : val;
   });
-  document.getElementById('bridgePanel').style.display = state.income.bridge.enabled ? 'block' : 'none';
-  document.getElementById('bridgeAbsoluteFields').style.display = state.income.bridge.mode === 'percent' ? 'none' : 'grid';
-  document.getElementById('bridgePercentFields').style.display = state.income.bridge.mode === 'percent' ? 'grid' : 'none';
-  document.getElementById('epCpfPanel').style.display = state.meta.residency === 'EP' ? 'block' : 'none';
+  refreshPersonPanels();
+  applyHouseholdUI();
 }
 function bindFields(){
   BINDINGS.forEach(([elId, path, type]) => {
@@ -1439,12 +1677,8 @@ function bindFields(){
       else if(type === 'number') v = el.value === '' ? null : parseFloat(el.value);
       else v = el.value;
       setPath(state, path, v);
-      if(elId === 'f-bridgeEnabled') document.getElementById('bridgePanel').style.display = v ? 'block' : 'none';
-      if(elId === 'f-bridgeMode'){
-        document.getElementById('bridgeAbsoluteFields').style.display = v === 'percent' ? 'none' : 'grid';
-        document.getElementById('bridgePercentFields').style.display = v === 'percent' ? 'grid' : 'none';
-      }
-      if(elId === 'f-residency') document.getElementById('epCpfPanel').style.display = v === 'EP' ? 'block' : 'none';
+      if(elId === 'f-householdEnabled') applyHouseholdUI();
+      refreshPersonPanels();
       onDataChanged();
     });
   });
@@ -1453,10 +1687,29 @@ function bindFields(){
 /* =========================================================================
    TOP BAR + CHANGE HANDLER
    ========================================================================= */
+function refreshNameBadges(){
+  document.querySelectorAll('[data-name-for]').forEach(el => {
+    const nm = ((el.dataset.nameFor === 'spouse' ? state.spouse.meta.clientName : state.meta.clientName) || '').trim();
+    el.textContent = nm ? ' · ' + nm : '';
+  });
+}
 function updateTopbar(){
-  document.getElementById('topClientName').textContent = state.meta.clientName || 'Untitled client';
-  const resLabel = {SC:'Singapore Citizen', PR:'Permanent Resident', EP:'Employment Pass'}[state.meta.residency] || '';
-  document.getElementById('topClientSub').textContent = 'Age ' + state.meta.currentAge + ' in ' + state.meta.currentYear + ' · ' + resLabel + ' · projecting to age ' + state.meta.endAge;
+  const resNames = {SC:'Singapore Citizen', PR:'Permanent Resident', EP:'Employment Pass'};
+  const nameEl = document.getElementById('topClientName');
+  const subEl = document.getElementById('topClientSub');
+  if(isHousehold()){
+    const c = state.meta, s = state.spouse.meta;
+    const cn = (c.clientName || '').trim(), sn = (s.clientName || '').trim();
+    nameEl.textContent = (cn || sn) ? ((cn || 'Client') + ' & ' + (sn || 'Spouse')) : 'Untitled couple';
+    const hy = getHorizonYear(getPeople());
+    subEl.textContent = 'Ages ' + c.currentAge + ' & ' + s.currentAge + ' in ' + c.currentYear + ' · ' + (resNames[c.residency] || '') + ' / ' + (resNames[s.residency] || '') + ' · projecting to ' + hy;
+    const note = document.getElementById('hhHorizonNote');
+    if(note) note.textContent = 'Projection runs ' + c.currentYear + ' to ' + hy + ' — the later of the two end ages (client age ' + (c.currentAge + hy - c.currentYear) + ', spouse age ' + (s.currentAge + hy - c.currentYear) + ' in the final year). Both are assumed to live to the end; mortality is not modelled.';
+  } else {
+    nameEl.textContent = state.meta.clientName || 'Untitled client';
+    subEl.textContent = 'Age ' + state.meta.currentAge + ' in ' + state.meta.currentYear + ' · ' + (resNames[state.meta.residency] || '') + ' · projecting to age ' + state.meta.endAge;
+  }
+  refreshNameBadges();
 }
 let recalcTimer = null;
 function onDataChanged(){
@@ -1475,95 +1728,127 @@ function onDataChanged(){
 function renderLedger(){
   const rows = computeLedger();
   const wrap = document.getElementById('ledgerWrap');
-
-  const firstShortfall = rows.find(r => r.shortfall);
+  const people = getPeople();
+  const multi = people.length > 1;
   const banner = document.getElementById('shortfallBanner');
+  const legend = document.getElementById('ledgerPeopleLegend');
+
+  window._lastLedger = rows;
+  if(rows.length === 0){
+    banner.innerHTML = '';
+    legend.innerHTML = '';
+    wrap.innerHTML = '<div class="empty-row" style="padding:18px;">Nothing to project yet — check the current age and “project until” age on the first tab.</div>';
+    return;
+  }
+
+  const agePhrase = r => multi ? ('ages ' + r.age + ' &amp; ' + r.age2) : ('age ' + r.age);
+  const firstShortfall = rows.find(r => r.shortfall);
   banner.innerHTML = firstShortfall
-    ? '<div class="shortfall-banner">⚠ On current assumptions, liquid cash first goes negative in ' + firstShortfall.year + ' (age ' + firstShortfall.age + ').</div>'
+    ? '<div class="shortfall-banner">⚠ On current assumptions, ' + (multi ? 'household liquid cash' : 'liquid cash') + ' first goes negative in ' + firstShortfall.year + ' (' + agePhrase(firstShortfall) + ').</div>'
+    : '';
+
+  const nm = (P, fallback) => esc((P.meta.clientName || '').trim() || fallback);
+  legend.innerHTML = multi
+    ? '<span><span class="dot" style="background:var(--p1)"></span><b>Client</b> — ' + nm(people[0], 'unnamed') + ', age ' + rows[0].age + '</span>' +
+      '<span><span class="dot" style="background:var(--p2)"></span><b>Spouse</b> — ' + nm(people[1], 'unnamed') + ', age ' + rows[0].age2 + '</span>' +
+      '<span>Columns tagged Client / Spouse are individual; untagged columns are shared household totals.</span>'
     : '';
 
   const assetNumbers = getAssetNumberMap();
   const invCols = state.investments.map(i => ({ id:i.id, label: '#' + assetNumbers[i.id] + ' ' + (i.name || 'Investment') }));
   const polCols = state.policies.map(p => ({ id:p.id, label: '#' + assetNumbers[p.id] + ' ' + (p.name || 'Policy') }));
 
-  let html = '<table class="ledger">';
-  html += '<thead>';
-  html += '<tr class="group-row">';
-  html += '<th class="col-age" rowspan="2">Age</th><th class="col-year" rowspan="2">Year</th>';
-  html += '<th data-group="income" colspan="10">Cash inflows</th>';
-  html += '<th data-group="expenses" colspan="8">Cash outflows</th>';
-  html += '<th data-group="cashflow" colspan="5">Net cashflow</th>';
-  html += '<th data-group="cpf" colspan="7">CPF</th>';
-  html += '<th data-group="investments" colspan="' + (invCols.length+1) + '">Investments</th>';
-  html += '<th data-group="policies" colspan="' + (polCols.length+1) + '">Policies</th>';
-  html += '<th data-group="srs" colspan="1">SRS</th>';
-  html += '<th data-group="allocation" colspan="3">Allocation</th>';
-  html += '</tr>';
-  html += '<tr class="col-row">';
-  html += '<th data-group="income">Nett income</th><th data-group="income">Rental</th><th data-group="income">Other inc.</th><th data-group="income">Inv. dividends</th><th data-group="income">Policy coupons</th><th data-group="income">Policy maturity</th><th data-group="income">CPF LIFE</th><th data-group="income">SRS withdrawal</th><th data-group="income">Cash-generating assets</th><th data-group="income">Total cash in</th>';
-  html += '<th data-group="expenses">General (infl.)</th><th data-group="expenses">Fixed</th><th data-group="expenses">Shield (cash)</th><th data-group="expenses">Inv. contrib.</th><th data-group="expenses">Policy premiums</th><th data-group="expenses">SRS contribution</th><th data-group="expenses">OA loan shortfall (cash)</th><th data-group="expenses">Total cash out</th>';
-  html += '<th data-group="cashflow">Net cashflow</th><th data-group="cashflow">Drawn from assets</th><th data-group="cashflow">Closing cash</th><th data-group="cashflow">Liquid assets (cash+OA)</th><th data-group="cashflow">Emergency reserve target</th>';
-  html += '<th data-group="cpf">Employer CPF</th><th data-group="cpf">OA</th><th data-group="cpf">OA loan (from OA)</th><th data-group="cpf">SA/RA</th><th data-group="cpf">MA</th><th data-group="cpf">BHS cap</th><th data-group="cpf">CPF total</th>';
-  invCols.forEach(c => html += '<th data-group="investments">' + c.label + '</th>');
-  html += '<th data-group="investments">Investments total</th>';
-  polCols.forEach(c => html += '<th data-group="policies">' + c.label + '</th>');
-  html += '<th data-group="policies">Policies total</th>';
-  html += '<th data-group="srs">SRS value</th>';
-  html += '<th data-group="allocation">Risk-on</th><th data-group="allocation">Risk-off</th><th data-group="allocation">Net worth</th>';
+  // ---- Column specification: one entry per column, in display order ----
+  // cell(row) returns { v: html, cls?: extra class, title?: tooltip }.   pi = person index for individual columns (couple mode only).
+  const cols = [];
+  const col = (grp, label, cell, pi) => cols.push({ grp, label, cell, pi: (multi && pi !== undefined) ? pi : undefined });
+  const num = (v, cls) => ({ v: fmt(v), cls: cls || '' });
+  // Individual item: one column per person (a single column when planning for one person)
+  const perPerson = (grp, label, fn) => people.forEach((P, i) => col(grp, label, r => fn(r.people[i], r), i));
+
+  perPerson('income', 'Nett income', p => num(p.nettYearly));
+  col('income', 'Rental', r => num(r.rentalIncome));
+  col('income', 'Other inc.', r => num(r.otherIncomeAmt));
+  col('income', 'Inv. dividends', r => num(r.investDividendCash));
+  col('income', 'Policy coupons', r => num(r.policyCouponCash));
+  col('income', 'Policy maturity', r => num(r.policyMaturityCash));
+  perPerson('income', 'CPF LIFE', p => num(p.cpfLifePayout));
+  perPerson('income', 'SRS withdrawal', p => num(p.srsWithdrawal));
+  col('income', 'Cash-generating assets', r => ({
+    v: r.cashSources.length ? r.cashSources.map(s => '#'+s.num).join(', ') : '—',
+    title: r.cashSources.length ? r.cashSources.map(s => '#'+s.num+' '+s.label+': S$'+fmt(s.amount)).join(' · ') : ''
+  }));
+  col('income', 'Total cash in', r => num(r.totalCashIncome, 'pos-strong'));
+
+  col('expenses', 'General (infl.)', r => num(r.generalExp));
+  col('expenses', 'Fixed', r => num(r.fixedExp));
+  perPerson('expenses', 'Shield (cash)', p => num(p.shieldCash));
+  col('expenses', 'Inv. contrib.', r => num(r.investContribution));
+  col('expenses', 'Policy premiums', r => num(r.policyPremium));
+  perPerson('expenses', 'SRS contribution', p => num(p.srsContribution));
+  perPerson('expenses', 'OA loan shortfall (cash)', p => num(p.oaLoanCashShortfall));
+  col('expenses', 'Total cash out', r => num(r.totalCashExpenses));
+
+  col('cashflow', 'Net cashflow', r => num(r.cashflow, r.cashflow<0 ? 'neg' : ''));
+  col('cashflow', 'Drawn from assets', r => ({ v: fmt(r.drawdownTotal), title: r.drawdownDetail.length ? r.drawdownDetail.map(d => d.label + ': S$' + fmt(d.amount)).join(' · ') : '' }));
+  col('cashflow', 'Closing cash', r => num(r.cash, r.cash<0 ? 'neg' : ''));
+  col('cashflow', 'Liquid assets (cash+OA)', r => num(r.liquidAssets, r.liquidAssets<0 ? 'neg' : ''));
+  col('cashflow', 'Emergency reserve target', r => num(r.emergencyReserveTarget));
+
+  // CPF is laid out person by person (so each person's accounts read together), then a household total
+  people.forEach((P, i) => {
+    col('cpf', 'Employer CPF', r => num(r.people[i].employerCPF), i);
+    col('cpf', 'OA', r => num(r.people[i].oa), i);
+    col('cpf', 'OA loan (from OA)', r => num(r.people[i].oaLoanFromOa), i);
+    col('cpf', 'SA/RA', r => {
+      const p = r.people[i];
+      const star = (p.cpfLifeStarted && p.saOrRaLabel === 'RA') ? '<span title="Accumulated after CPF LIFE payouts began — interest-free, not part of the guaranteed monthly payout">*</span>' : '';
+      return { v: fmt(p.saOrRa) + star };
+    }, i);
+    col('cpf', 'MA', r => num(r.people[i].ma), i);
+    col('cpf', 'BHS cap', r => num(r.people[i].bhs), i);
+    col('cpf', 'CPF total', r => num(r.people[i].cpfTotal), i);
+  });
+  if(multi) col('cpf', 'CPF total (both)', r => num(r.cpfTotal, 'pos-strong'));
+
+  invCols.forEach((c, k) => col('investments', esc(c.label), r => num(r.investDetails[k].value)));
+  col('investments', 'Investments total', r => num(r.investTotal));
+  polCols.forEach((c, k) => col('policies', esc(c.label), r => num(r.policyDetails[k].value)));
+  col('policies', 'Policies total', r => num(r.policyTotal));
+  perPerson('srs', 'SRS value', p => num(p.srsValue));
+  col('allocation', 'Risk-on', r => num(r.riskOn));
+  col('allocation', 'Risk-off', r => num(r.riskOff));
+  col('allocation', 'Net worth', r => num(r.netWorth, 'pos-strong'));
+
+  // ---- Table ----
+  const groups = [['income','Cash inflows'],['expenses','Cash outflows'],['cashflow','Net cashflow'],['cpf','CPF'],['investments','Investments'],['policies','Policies'],['srs','SRS'],['allocation','Allocation']];
+  let html = '<table class="ledger' + (multi ? ' hh' : '') + '">';
+  html += '<thead><tr class="group-row">';
+  html += '<th class="col-age" rowspan="2">Age' + (multi ? '<span class="ptag">Client</span>' : '') + '</th>';
+  if(multi) html += '<th class="col-age2" rowspan="2">Age<span class="ptag">Spouse</span></th>';
+  html += '<th class="col-year" rowspan="2">Year</th>';
+  groups.forEach(([g, label]) => { html += '<th data-group="' + g + '" colspan="' + cols.filter(c => c.grp === g).length + '">' + label + '</th>'; });
+  html += '</tr><tr class="col-row">';
+  cols.forEach(c => {
+    html += '<th data-group="' + c.grp + '"' + (c.pi !== undefined ? ' class="p' + c.pi + '"' : '') + '>' + c.label + (c.pi !== undefined ? '<span class="ptag">' + people[c.pi].role + '</span>' : '') + '</th>';
+  });
   html += '</tr></thead><tbody>';
 
   rows.forEach(r => {
     const rowClass = (r.shortfall ? 'shortfall-row' : (r.phase==='retired' ? 'retired-row' : ''));
     html += '<tr class="' + rowClass + '">';
-    html += '<td class="col-age mono">' + r.age + '</td><td class="col-year mono">' + r.year + '</td>';
-    html += '<td class="mono" data-group="income">' + fmt(r.nettYearly) + '</td>';
-    html += '<td class="mono" data-group="income">' + fmt(r.rentalIncome) + '</td>';
-    html += '<td class="mono" data-group="income">' + fmt(r.otherIncomeAmt) + '</td>';
-    html += '<td class="mono" data-group="income">' + fmt(r.investDividendCash) + '</td>';
-    html += '<td class="mono" data-group="income">' + fmt(r.policyCouponCash) + '</td>';
-    html += '<td class="mono" data-group="income">' + fmt(r.policyMaturityCash) + '</td>';
-    html += '<td class="mono" data-group="income">' + fmt(r.cpfLifePayout) + '</td>';
-    html += '<td class="mono" data-group="income">' + fmt(r.srsWithdrawal) + '</td>';
-    const cashSourceLabel = r.cashSources.length ? r.cashSources.map(s => '#'+s.num).join(', ') : '—';
-    const cashSourceTitle = r.cashSources.length ? r.cashSources.map(s => '#'+s.num+' '+s.label+': S$'+fmt(s.amount)).join(' · ') : '';
-    html += '<td class="mono" data-group="income" title="' + cashSourceTitle + '">' + cashSourceLabel + '</td>';
-    html += '<td class="mono pos-strong" data-group="income">' + fmt(r.totalCashIncome) + '</td>';
-    html += '<td class="mono" data-group="expenses">' + fmt(r.generalExp) + '</td>';
-    html += '<td class="mono" data-group="expenses">' + fmt(r.fixedExp) + '</td>';
-    html += '<td class="mono" data-group="expenses">' + fmt(r.shieldCash) + '</td>';
-    html += '<td class="mono" data-group="expenses">' + fmt(r.investContribution) + '</td>';
-    html += '<td class="mono" data-group="expenses">' + fmt(r.policyPremium) + '</td>';
-    html += '<td class="mono" data-group="expenses">' + fmt(r.srsContribution) + '</td>';
-    html += '<td class="mono" data-group="expenses">' + fmt(r.oaLoanCashShortfall) + '</td>';
-    html += '<td class="mono" data-group="expenses">' + fmt(r.totalCashExpenses) + '</td>';
-    const drawdownTitle = r.drawdownDetail.length ? r.drawdownDetail.map(d => d.label + ': S$' + fmt(d.amount)).join(' · ') : '';
-    html += '<td class="mono ' + (r.cashflow<0?'neg':'') + '" data-group="cashflow">' + fmt(r.cashflow) + '</td>';
-    html += '<td class="mono" data-group="cashflow" title="' + drawdownTitle + '">' + fmt(r.drawdownTotal) + '</td>';
-    html += '<td class="mono ' + (r.cash<0?'neg':'') + '" data-group="cashflow">' + fmt(r.cash) + '</td>';
-    html += '<td class="mono ' + (r.liquidAssets<0?'neg':'') + '" data-group="cashflow">' + fmt(r.liquidAssets) + '</td>';
-    html += '<td class="mono" data-group="cashflow">' + fmt(r.emergencyReserveTarget) + '</td>';
-    html += '<td class="mono" data-group="cpf">' + fmt(r.employerCPF) + '</td>';
-    html += '<td class="mono" data-group="cpf">' + fmt(r.oa) + '</td>';
-    html += '<td class="mono" data-group="cpf">' + fmt(r.oaLoanFromOa) + '</td>';
-    const raAsterisk = (r.cpfLifeStarted && r.saOrRaLabel === 'RA') ? '<span title="Accumulated after CPF LIFE payouts began — interest-free, not part of the guaranteed monthly payout">*</span>' : '';
-    html += '<td class="mono" data-group="cpf">' + fmt(r.saOrRa) + raAsterisk + '</td>';
-    html += '<td class="mono" data-group="cpf">' + fmt(r.ma) + '</td>';
-    html += '<td class="mono" data-group="cpf">' + fmt(r.bhs) + '</td>';
-    html += '<td class="mono" data-group="cpf">' + fmt(r.cpfTotal) + '</td>';
-    r.investDetails.forEach(d => html += '<td class="mono" data-group="investments">' + fmt(d.value) + '</td>');
-    html += '<td class="mono" data-group="investments">' + fmt(r.investTotal) + '</td>';
-    r.policyDetails.forEach(d => html += '<td class="mono" data-group="policies">' + fmt(d.value) + '</td>');
-    html += '<td class="mono" data-group="policies">' + fmt(r.policyTotal) + '</td>';
-    html += '<td class="mono" data-group="srs">' + fmt(r.srsValue) + '</td>';
-    html += '<td class="mono" data-group="allocation">' + fmt(r.riskOn) + '</td>';
-    html += '<td class="mono" data-group="allocation">' + fmt(r.riskOff) + '</td>';
-    html += '<td class="mono pos-strong" data-group="allocation">' + fmt(r.netWorth) + '</td>';
+    html += '<td class="col-age mono">' + r.age + '</td>';
+    if(multi) html += '<td class="col-age2 mono">' + r.age2 + '</td>';
+    html += '<td class="col-year mono">' + r.year + '</td>';
+    cols.forEach(c => {
+      const x = c.cell(r);
+      html += '<td class="mono' + (x.cls ? ' ' + x.cls : '') + (c.pi === 1 ? ' p1' : '') + '" data-group="' + c.grp + '"' + (x.title !== undefined ? ' title="' + esc(x.title) + '"' : '') + '>' + x.v + '</td>';
+    });
     html += '</tr>';
   });
   html += '</tbody></table>';
   wrap.innerHTML = html;
   applyGroupToggles();
-  window._lastLedger = rows;
 }
 function applyGroupToggles(){
   const wrap = document.getElementById('ledgerWrap');
@@ -1696,7 +1981,7 @@ function buildStackedAreaChart(containerId, labels, series){
   const container = document.getElementById(containerId);
   container.innerHTML = svg + buildLegendHtml(series.map(s=>({name:s.name,color:s.color})));
   attachIndexHover(container, W, mL, mR, n, (idx) => {
-    let html = '<div class="tt-header">Age '+labels[idx]+'</div>';
+    let html = '<div class="tt-header">'+ttHead(idx, labels)+'</div>';
     series.forEach(s => { html += '<div class="tt-row"><span class="tt-swatch" style="background:'+s.color+'"></span>'+s.name+': S$'+fmt2(s.values[idx])+'</div>'; });
     return html;
   });
@@ -1745,7 +2030,7 @@ function buildLineChart(containerId, labels, series){
   const container = document.getElementById(containerId);
   container.innerHTML = svg + buildLegendHtml(series.map(s=>({name:s.name,color:s.color,dashed:s.dashed})));
   attachIndexHover(container, W, mL, mR, n, (idx) => {
-    let html = '<div class="tt-header">Age '+labels[idx]+'</div>';
+    let html = '<div class="tt-header">'+ttHead(idx, labels)+'</div>';
     series.forEach(s => { html += '<div class="tt-row"><span class="tt-swatch" style="background:'+s.color+'"></span>'+s.name+': S$'+fmt2(s.values[idx])+'</div>'; });
     return html;
   });
@@ -1787,7 +2072,7 @@ function buildBarChart(containerId, labels, values){
   attachIndexHover(container, W, mL, mR, n, (idx) => {
     const v = values[idx];
     const c = v<0 ? CHART_COLORS.danger : CHART_COLORS.accent;
-    return '<div class="tt-header">Age '+labels[idx]+'</div><div class="tt-row"><span class="tt-swatch" style="background:'+c+'"></span>Net cashflow: S$'+fmt2(v)+'</div>';
+    return '<div class="tt-header">'+ttHead(idx, labels)+'</div><div class="tt-row"><span class="tt-swatch" style="background:'+c+'"></span>Net cashflow: S$'+fmt2(v)+'</div>';
   });
 }
 
@@ -1843,18 +2128,32 @@ function renderDonut(containerId, segments){
 }
 
 let currentChartRows = [];
+// In couple mode every chart tooltip leads with both ages and the calendar year (set per render in renderCharts).
+let currentTipHeaders = null;
+function ttHead(idx, labels){ return (currentTipHeaders && currentTipHeaders[idx]) ? currentTipHeaders[idx] : 'Age ' + labels[idx]; }
 function renderCharts(){
   const rows = computeLedger();
-  const labels = rows.map(r => r.age);
+  const stats = document.getElementById('chartStats');
+  if(rows.length === 0){
+    stats.innerHTML = '<div class="empty-row">Nothing to chart yet — check the current age and “project until” age on the first tab.</div>';
+    ['chartRiskOverTime','chartLiquidCash','chartCashflow','chartNetWorth','chartRiskDonut','chartCompDonut'].forEach(id => { document.getElementById(id).innerHTML = ''; });
+    document.getElementById('yearSliderLabel').textContent = '';
+    currentChartRows = [];
+    return;
+  }
+  const multi = rows[0].age2 !== undefined;
+  // X-axis labels carry both ages in couple mode ("35/33" = client 35, spouse 33)
+  const labels = rows.map(r => multi ? (r.age + '/' + r.age2) : r.age);
+  currentTipHeaders = multi ? rows.map(r => 'Client ' + r.age + ' · Spouse ' + r.age2 + ' · ' + r.year) : null;
   const firstShortfall = rows.find(r => r.shortfall);
 
-  const stats = document.getElementById('chartStats');
   const finalRow = rows[rows.length-1];
+  const minCash = Math.min(...rows.map(r=>r.cash));
   stats.innerHTML =
-    '<div class="stat"><div class="stat-label">Net worth today</div><div class="stat-value mono">S$' + fmt2(rows[0].netWorth) + '</div></div>' +
-    '<div class="stat"><div class="stat-label">Net worth at age ' + finalRow.age + '</div><div class="stat-value mono">S$' + fmt2(finalRow.netWorth) + '</div></div>' +
-    '<div class="stat"><div class="stat-label">Lowest liquid cash</div><div class="stat-value mono ' + (Math.min(...rows.map(r=>r.cash))<0?'danger':'') + '">S$' + fmt2(Math.min(...rows.map(r=>r.cash))) + '</div></div>' +
-    '<div class="stat"><div class="stat-label">First cash shortfall</div><div class="stat-value mono ' + (firstShortfall?'danger':'') + '">' + (firstShortfall ? firstShortfall.year : 'None') + '</div></div>';
+    '<div class="stat"><div class="stat-label">Net worth today</div><div class="stat-value mono">S$' + fmt2(rows[0].netWorth) + '</div>' + (multi ? '<div class="stat-sub">ages ' + rows[0].age + ' &amp; ' + rows[0].age2 + '</div>' : '') + '</div>' +
+    '<div class="stat"><div class="stat-label">Net worth at ' + (multi ? 'ages ' + finalRow.age + ' &amp; ' + finalRow.age2 : 'age ' + finalRow.age) + '</div><div class="stat-value mono">S$' + fmt2(finalRow.netWorth) + '</div>' + (multi ? '<div class="stat-sub">' + finalRow.year + '</div>' : '') + '</div>' +
+    '<div class="stat"><div class="stat-label">Lowest liquid cash</div><div class="stat-value mono ' + (minCash<0?'danger':'') + '">S$' + fmt2(minCash) + '</div></div>' +
+    '<div class="stat"><div class="stat-label">First cash shortfall</div><div class="stat-value mono ' + (firstShortfall?'danger':'') + '">' + (firstShortfall ? firstShortfall.year : 'None') + '</div>' + ((multi && firstShortfall) ? '<div class="stat-sub">ages ' + firstShortfall.age + ' &amp; ' + firstShortfall.age2 + '</div>' : '') + '</div>';
 
   buildStackedAreaChart('chartRiskOverTime', labels, [
     { name:'Risk-on', values: rows.map(r=>r.riskOn), color:CHART_COLORS.riskOn },
@@ -1862,20 +2161,33 @@ function renderCharts(){
   ]);
 
   buildLineChart('chartLiquidCash', labels, [
-    { name:'Liquid cash', values: rows.map(r=>r.cash), color:CHART_COLORS.accent,
+    { name: multi ? 'Liquid cash (household)' : 'Liquid cash', values: rows.map(r=>r.cash), color:CHART_COLORS.accent,
       segmentColorFn:(v0,v1)=> (v0<0||v1<0) ? CHART_COLORS.danger : CHART_COLORS.accent },
-    { name:'Liquid assets (cash + CPF OA from 55)', values: rows.map(r=>r.liquidAssets), color:CHART_COLORS.riskOn, dashed:true },
+    { name: multi ? 'Liquid assets (cash + each spouse\'s CPF OA from 55)' : 'Liquid assets (cash + CPF OA from 55)', values: rows.map(r=>r.liquidAssets), color:CHART_COLORS.riskOn, dashed:true },
   ]);
 
   buildBarChart('chartCashflow', labels, rows.map(r=>r.cashflow));
 
   buildStackedAreaChart('chartNetWorth', labels, [
     { name:'Cash', values: rows.map(r=>r.cash), color:CHART_COLORS.cash },
-    { name:'CPF', values: rows.map(r=>r.cpfTotal), color:CHART_COLORS.cpf },
+    { name: multi ? 'CPF (both)' : 'CPF', values: rows.map(r=>r.cpfTotal), color:CHART_COLORS.cpf },
     { name:'Investments', values: rows.map(r=>r.investTotal), color:CHART_COLORS.invest },
     { name:'Policies', values: rows.map(r=>r.policyTotal), color:CHART_COLORS.policy },
-    { name:'SRS', values: rows.map(r=>r.srsValue), color:CHART_COLORS.srs },
+    { name: multi ? 'SRS (both)' : 'SRS', values: rows.map(r=>r.srsValue), color:CHART_COLORS.srs },
   ]);
+
+  // Say what the x-axis is, so "35/33" is never ambiguous
+  ['chartRiskOverTime','chartLiquidCash','chartCashflow','chartNetWorth'].forEach(id => {
+    const el = document.getElementById(id);
+    const old = el.querySelector('.chart-note');
+    if(old) old.remove();
+    if(multi){
+      const note = document.createElement('div');
+      note.className = 'chart-note';
+      note.textContent = 'X-axis: age as client / spouse. Hover for both ages and the calendar year.';
+      el.appendChild(note);
+    }
+  });
 
   const slider = document.getElementById('yearSlider');
   slider.max = rows.length - 1;
@@ -1889,7 +2201,8 @@ function renderCharts(){
 }
 function renderDonuts(rows, idx){
   const r = rows[idx];
-  document.getElementById('yearSliderLabel').textContent = 'Age ' + r.age + ' · ' + r.year;
+  if(!r) return;
+  document.getElementById('yearSliderLabel').textContent = (r.age2 !== undefined ? 'Ages ' + r.age + ' & ' + r.age2 : 'Age ' + r.age) + ' · ' + r.year;
   renderDonut('chartRiskDonut', [
     { name:'Risk-on', value:r.riskOn, color:CHART_COLORS.riskOn },
     { name:'Risk-off', value:r.riskOff, color:CHART_COLORS.riskOff },
@@ -1913,9 +2226,13 @@ function downloadBlob(content, filename, mime){
   a.href = url; a.download = filename; a.click();
   URL.revokeObjectURL(url);
 }
+function fileBase(){
+  const cn = state.meta.clientName || 'client';
+  const base = isHousehold() ? (cn + '_and_' + (state.spouse.meta.clientName || 'spouse')) : cn;
+  return base.replace(/[^a-z0-9]+/gi,'_').replace(/^_+|_+$/g,'') || 'client';
+}
 function exportJSON(){
-  const name = (state.meta.clientName || 'client').replace(/[^a-z0-9]+/gi,'_');
-  downloadBlob(JSON.stringify(state, null, 2), name + '_financial_plan.txt', 'text/plain');
+  downloadBlob(JSON.stringify(state, null, 2), fileBase() + '_financial_plan.txt', 'text/plain');
 }
 function deepMerge(target, source){
   const out = Array.isArray(target) ? target.slice() : Object.assign({}, target);
@@ -1927,6 +2244,12 @@ function deepMerge(target, source){
     }
   }
   return out;
+}
+// Plans saved before couple mode existed have no spouse block — fill in safe defaults.
+function normalizeState(){
+  if(!state.spouse || typeof state.spouse !== 'object') state.spouse = defaultSpouse();
+  if(!state.household || typeof state.household !== 'object') state.household = { enabled:false };
+  if(!state.drawdown || typeof state.drawdown !== 'object') state.drawdown = { oaSequence:null, spouseOaSequence:null };
 }
 function handleImport(evt){
   const file = evt.target.files[0];
@@ -1948,15 +2271,61 @@ function handleImport(evt){
 }
 function exportCSV(){
   const rows = computeLedger();
-  const header = ['Age','Year','Nett income','Rental','Other income','Inv dividends','Policy coupons','Policy maturity','CPF LIFE','SRS withdrawal','Cash-generating assets','Total cash in','General exp','Fixed exp','Shield cash','Inv contrib','Policy premiums','SRS contribution','OA loan shortfall (cash)','Total cash out','Net cashflow','Drawn from assets','Closing cash','Liquid assets','Emergency reserve target','Employer CPF','OA','OA loan (from OA)','SA/RA','MA','BHS cap','CPF total','Investments total','Policies total','SRS value','Risk-on','Risk-off','Net worth'];
-  let csv = header.join(',') + '\n';
-  rows.forEach(r => {
-    const cashSourceLabel = r.cashSources.length ? r.cashSources.map(s => '#'+s.num).join(';') : '';
-    csv += [r.age,r.year,r.nettYearly,r.rentalIncome,r.otherIncomeAmt,r.investDividendCash,r.policyCouponCash,r.policyMaturityCash,r.cpfLifePayout,r.srsWithdrawal,'"'+cashSourceLabel+'"',r.totalCashIncome,r.generalExp,r.fixedExp,r.shieldCash,r.investContribution,r.policyPremium,r.srsContribution,r.oaLoanCashShortfall,r.totalCashExpenses,r.cashflow,r.drawdownTotal,r.cash,r.liquidAssets,r.emergencyReserveTarget,r.employerCPF,r.oa,r.oaLoanFromOa,r.saOrRa,r.ma,r.bhs,r.cpfTotal,r.investTotal,r.policyTotal,r.srsValue,r.riskOn,r.riskOff,r.netWorth]
-      .map(v => typeof v === 'string' ? v : Math.round((v||0)*100)/100).join(',') + '\n';
+  const people = getPeople();
+  const multi = people.length > 1;
+  const cols = [];   // [header, valueFn(row)]
+  const add = (h, fn) => cols.push([h, fn]);
+  const sfx = (P) => multi ? ' (' + P.role.toLowerCase() + ')' : '';
+  const each = (h, fn) => people.forEach((P, i) => add(h + sfx(P), r => fn(r.people[i])));
+  add(multi ? 'Age (client)' : 'Age', r => r.age);
+  if(multi) add('Age (spouse)', r => r.age2);
+  add('Year', r => r.year);
+  each('Nett income', p => p.nettYearly);
+  add('Rental', r => r.rentalIncome);
+  add('Other income', r => r.otherIncomeAmt);
+  add('Inv dividends', r => r.investDividendCash);
+  add('Policy coupons', r => r.policyCouponCash);
+  add('Policy maturity', r => r.policyMaturityCash);
+  each('CPF LIFE', p => p.cpfLifePayout);
+  each('SRS withdrawal', p => p.srsWithdrawal);
+  add('Cash-generating assets', r => '"' + (r.cashSources.length ? r.cashSources.map(s => '#'+s.num).join(';') : '') + '"');
+  add('Total cash in', r => r.totalCashIncome);
+  add('General exp', r => r.generalExp);
+  add('Fixed exp', r => r.fixedExp);
+  each('Shield cash', p => p.shieldCash);
+  add('Inv contrib', r => r.investContribution);
+  add('Policy premiums', r => r.policyPremium);
+  each('SRS contribution', p => p.srsContribution);
+  each('OA loan shortfall (cash)', p => p.oaLoanCashShortfall);
+  add('Total cash out', r => r.totalCashExpenses);
+  add('Net cashflow', r => r.cashflow);
+  add('Drawn from assets', r => r.drawdownTotal);
+  add('Closing cash', r => r.cash);
+  add('Liquid assets', r => r.liquidAssets);
+  add('Emergency reserve target', r => r.emergencyReserveTarget);
+  people.forEach((P, i) => {
+    const s = sfx(P);
+    add('Employer CPF' + s, r => r.people[i].employerCPF);
+    add('OA' + s, r => r.people[i].oa);
+    add('OA loan (from OA)' + s, r => r.people[i].oaLoanFromOa);
+    add('SA/RA' + s, r => r.people[i].saOrRa);
+    add('MA' + s, r => r.people[i].ma);
+    add('BHS cap' + s, r => r.people[i].bhs);
+    add('CPF total' + s, r => r.people[i].cpfTotal);
   });
-  const name = (state.meta.clientName || 'client').replace(/[^a-z0-9]+/gi,'_');
-  downloadBlob(csv, name + '_ledger.csv', 'text/csv');
+  if(multi) add('CPF total (both)', r => r.cpfTotal);
+  add('Investments total', r => r.investTotal);
+  add('Policies total', r => r.policyTotal);
+  each('SRS value', p => p.srsValue);
+  add('Risk-on', r => r.riskOn);
+  add('Risk-off', r => r.riskOff);
+  add('Net worth', r => r.netWorth);
+
+  let csv = cols.map(c => c[0]).join(',') + '\n';
+  rows.forEach(r => {
+    csv += cols.map(c => c[1](r)).map(v => typeof v === 'string' ? v : Math.round((v||0)*100)/100).join(',') + '\n';
+  });
+  downloadBlob(csv, fileBase() + '_ledger.csv', 'text/csv');
 }
 
 /* =========================================================================
@@ -1972,7 +2341,7 @@ function loadExample(){
   state.cpfStart = { oa:80000, sa:60000, ra:0, ma:40000 };
   state.cash = { startingBalance:50000, interestPct:0.5, emergencyMonths:6 };
   state.cpfLife = { monthlyPayout:1700, startAge:65 };
-  state.drawdown = { oaSequence:3 };
+  state.drawdown = { oaSequence:3, spouseOaSequence:null };
   state.rental = [{ id:uid(), name:'Tampines condo (rented out)', yearlyAmount:28800, startYear:2026, endYear:null, stepEveryYears:5, stepPct:3 }];
   state.otherIncome = [];
   state.investments = [
@@ -2007,6 +2376,31 @@ function loadExample(){
   ];
   initAll();
 }
+function loadExampleCouple(){
+  loadExample();
+  state.household.enabled = true;
+  state.meta.clientName = 'Tan Wei Ming (example)';
+  state.cash.startingBalance = 80000;
+  state.cpfOaLoan = { amount:1200, freq:'monthly', startYear:2026, endYear:2046 };
+  state.spouse = defaultSpouse();
+  state.spouse.meta = { clientName:'Lim Mei Ling (example)', currentAge:33, endAge:95, residency:'SC' };
+  state.spouse.income = { grossBaseMonthly:4800, annualIncreasePct:3, bonusMonths:1.5, retirementYear:2058,
+    bridge:{ enabled:false, startYear:2052, endYear:2057, mode:'absolute', monthlyIncome:2500, decreasePct:40, annualIncreasePct:0 }, epCpfStartYear:null };
+  state.spouse.cpfStart = { oa:45000, sa:30000, ra:0, ma:28000 };
+  state.spouse.cpfOaLoan = { amount:900, freq:'monthly', startYear:2026, endYear:2046 };
+  state.spouse.cpfLife = { monthlyPayout:1350, startAge:65 };
+  state.spouse.srs = { currentValue:20000, growthPct:4, contributionAmount:5000, contributionFreq:'yearly', contributionEndYear:2040, drawStartAge:63, riskBucket:'risk-on' };
+  state.spouse.shieldBands = [
+    { id:uid(), minAge:0, maxAge:40, cashPremium:350, medisavePremium:0 },
+    { id:uid(), minAge:41, maxAge:50, cashPremium:550, medisavePremium:200 },
+    { id:uid(), minAge:51, maxAge:60, cashPremium:850, medisavePremium:500 },
+    { id:uid(), minAge:61, maxAge:70, cashPremium:1400, medisavePremium:1000 },
+    { id:uid(), minAge:71, maxAge:80, cashPremium:2300, medisavePremium:1800 },
+    { id:uid(), minAge:81, maxAge:120, cashPremium:3500, medisavePremium:2800 },
+  ];
+  state.drawdown = { oaSequence:3, spouseOaSequence:6 };
+  initAll();
+}
 function resetState(){
   if(!confirm('Start a new blank client? Unsaved changes to the current client will be lost unless you export first.')) return;
   state = defaultState();
@@ -2016,12 +2410,24 @@ function resetState(){
 /* =========================================================================
    INIT
    ========================================================================= */
+// New rows get ids from a counter that restarts at 1 every time the page opens, so after loading a saved
+// plan it must jump past the ids already in use — otherwise a new investment could share an id (and so a
+// running balance) with an imported one.
+function syncIdCounter(){
+  let max = 0;
+  const scan = arr => (arr || []).forEach(it => { const m = /^id(\d+)$/.exec((it && it.id) || ''); if(m) max = Math.max(max, parseInt(m[1], 10)); });
+  [state.rental, state.otherIncome, state.investments, state.policies, state.shieldBands, state.generalExpenses, state.fixedExpenses, state.cashDetail, state.spouse && state.spouse.shieldBands].forEach(scan);
+  idCounter = Math.max(idCounter, max + 1);
+}
 function initAll(){
+  normalizeState();
+  syncIdCounter();
   populateFields();
   renderAllListEditors();
   updateTopbar();
   showTab('client');
 }
+buildPersonSections();
 buildNav();
 bindFields();
 initAll();
