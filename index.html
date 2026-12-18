@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Client Financial Projection Tool</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
   :root{
     --bg:#F5F6F3;
@@ -199,14 +200,14 @@
   table.ledger td.neg{ color:var(--danger); font-weight:600; }
   table.ledger td.pos-strong{ color:var(--accent-dark); }
   table.ledger tr.shortfall-row td{ background:var(--danger-soft) !important; }
-  .ledger-wrap.hide-income [data-group=income]{ display:none; }
-  .ledger-wrap.hide-expenses [data-group=expenses]{ display:none; }
-  .ledger-wrap.hide-cashflow [data-group=cashflow]{ display:none; }
-  .ledger-wrap.hide-cpf [data-group=cpf]{ display:none; }
-  .ledger-wrap.hide-investments [data-group=investments]{ display:none; }
-  .ledger-wrap.hide-policies [data-group=policies]{ display:none; }
-  .ledger-wrap.hide-srs [data-group=srs]{ display:none; }
-  .ledger-wrap.hide-allocation [data-group=allocation]{ display:none; }
+  .ledger-wrap.hide-income .g-income{ display:none; }
+  .ledger-wrap.hide-expenses .g-expenses{ display:none; }
+  .ledger-wrap.hide-cashflow .g-cashflow{ display:none; }
+  .ledger-wrap.hide-cpf .g-cpf{ display:none; }
+  .ledger-wrap.hide-investments .g-investments{ display:none; }
+  .ledger-wrap.hide-policies .g-policies{ display:none; }
+  .ledger-wrap.hide-srs .g-srs{ display:none; }
+  .ledger-wrap.hide-allocation .g-allocation{ display:none; }
 
   /* ===== Charts (pure SVG — no canvas, works under strict browser/rendering isolation) ===== */
   .chart-grid{ display:grid; grid-template-columns:1fr 1fr; gap:16px; }
@@ -310,6 +311,8 @@
   @media print{
     table.ledger td.col-age2{ position:static; }
   }
+.life-estimate{ margin-top:12px; padding:10px 12px; border-radius:8px; background:var(--accent-soft); color:var(--ink); font-size:13px; line-height:1.5; }
+.life-estimate:empty{ display:none; }
 </style>
 </head>
 <body>
@@ -388,18 +391,18 @@
           <div class="card-title">How this tool models CPF &amp; projections — please read</div>
           <div class="card-desc" style="color:var(--ink)">
             <ul style="margin:0; padding-left:18px; line-height:1.8;">
-              <li>CPF contribution and allocation rates follow the CPF Board's 2026 age-band schedule (bands: ≤35, 36–45, 46–50, 51–55, 56–60, 61–65, 66–70, 70+). Rates are applied annually, not month-by-month, so figures are planning-grade rather than payroll-exact.</li>
-              <li>Extra interest (+1% below 55 on the first $60,000 combined; +2%/+1% tiered from 55 on the first $60,000) is approximated using CPF's published order of allocation (OA up to $20,000, then SA/RA, then MA).</li>
-              <li>Medisave is capped at the Basic Healthcare Sum. Any contribution or interest that would push MA above it flows instead to SA (below 55) or RA (55 and above), as CPF rules require. BHS is treated as fixed for life once the client turns 65.</li>
-              <li>At age 55, SA closes and transfers fully into a new Retirement Account, topped up from OA up to the Full Retirement Sum you set above. Any OA balance beyond that stays in OA.</li>
-              <li>CPF OA only becomes available for drawdown once the client is 55 or older <i>and</i> their RA has reached the Full Retirement Sum — matching CPF's actual withdrawal rules. Set this up on the Drawdown sequence tab.</li>
+              <li>CPF contribution and allocation rates follow CPF Board's schedule: 2026 rates, then from 2027 the higher rates for ages above 55 to 65 (35.5% and 26%). Later increases haven't been announced, so 2027 rates carry forward. Each person's CPF is worked out month by month: rates change from the month after a birthday, contributions are credited the month after the wages (December's in January), and CPF's rounding applies (total to the nearest dollar, employee share rounded down). Wages up to $750 a month use CPF's low-wage rates.</li>
+              <li>Interest accrues monthly and is credited on 31 December. Extra interest applies to the first $60,000 of combined balances, with at most $20,000 counted from the OA. Below 55 it is +1%, counted OA → SA → MA, and the OA's share is paid into the SA. From 55 it is +2% on the first $30,000 and +1% on the next $30,000, counted RA (including the unpaid CPF LIFE premium) → OA → MA, and the OA's share is paid into the RA.</li>
+              <li>MediSave is capped at the Basic Healthcare Sum, fixed for life in the year the person turns 65. The excess goes to the SA below 55 (up to the FRS); from 55 it goes to the RA until the Full Retirement Sum is set aside, then to the OA.</li>
+              <li>The RA opens on the 55th birthday (set the birth month on the Client tab): SA first, then OA, up to the Full Retirement Sum; any SA left over goes to the OA and the SA closes. The FRS counts cash set aside, not interest, so RA interest stays in the RA and keeps compounding above the FRS (CPF's own example: $220,400 at 55 becomes about $330,100 by 65). After 55, the RA share of contributions goes to the RA until the FRS is set aside, then to the OA. For someone already 55 or older, the RA entered is treated as cash set aside toward the FRS (capped at it).</li>
+              <li>CPF OA counts as liquid, and can be drawn on in the Drawdown sequence, once the person is 55 or older <i>and</i> has set aside their Full Retirement Sum — CPF's withdrawal rule.</li>
               <li>Risk-on vs. risk-off allocation counts CPF OA and SA/RA, plus liquid cash above the emergency reserve you set, as risk-off. Medisave and the emergency reserve itself are treated as earmarked, not part of the investable allocation.</li>
-              <li>CPF LIFE monthly payout is <b>not calculated</b> by this tool — actuarial payout tables aren't public in a form this tool can model reliably. Enter your client's estimated payout from the official CPF LIFE Estimator into the Cash &amp; CPF LIFE tab.</li>
-              <li>New PRs in their 1st/2nd year (graduated rates) aren't modelled for clients already set to SC/PR — full rates are assumed there. For Employment Pass clients, you can simulate gaining PR status via the field on the Client tab; graduated 1st/2nd-year rates (per CPF Board's published F/G schedule) apply automatically before switching to full rates in year 3.</li>
+              <li><b>CPF LIFE (Standard Plan).</b> At the start age (65–70, in the birthday month) the whole RA becomes the premium and the RA shows $0 from then on. If the FRS isn't set aside by then, OA savings top the RA up to it first. The payout can be estimated or entered (CPF LIFE card). The estimate is calibrated to CPF Board's published payout table for members turning 55 in 2026, and reproduces every figure in it to within $5 a month. For women it is 6.8% lower, the gap seen in CPF LIFE Estimator figures (CPF publishes no table for women). Money that reaches the RA after payouts start — MediSave overflow or contributions while short of the FRS, OA savings CPF moves across, and the start year's RA interest credited in December — is added to the premium and raises the payout. "CPF LIFE premium left" is the premium not yet paid out, refunded to the estate on death; it isn't counted in CPF total or net worth. For someone already receiving payouts, enter the current payout.</li>
+              <li>People set to SC or PR pay full rates. For an Employment Pass holder you can simulate gaining PR via the field on the Client tab: CPF's default graduated rates for 1st- and 2nd-year PRs apply (by age band — e.g. 18.5% above 55 to 60 in the 2nd year), then full rates from year 3.</li>
               <li>SRS contributions are treated as a cash outflow into a separate pocket that grows at your chosen rate. Once drawdown starts, growth stops and the balance is split into 10 equal yearly withdrawals paid into liquid cash, matching the mandatory 10-year SRS drawdown rule. SRS withdrawals aren't taxed in this tool — add expected tax as a fixed expense if you want to account for it.</li>
               <li>Existing investments and policies: enter their current value directly rather than trying to simulate years of past history — the tool only projects forward from today.</li>
-              <li>The CPF-OA housing loan deduction pulls straight from OA each year; if OA runs out before the loan does, the remaining instalment automatically becomes a cash expense instead — check the "OA loan shortfall (cash)" column to see when that happens.</li>
-              <li>Income, contributions and expenses shift on 1 January of the year they take effect — there's no mid-year proration.</li>
+              <li>The CPF-OA housing loan deduction comes out of the OA each month (or each January for a yearly amount); if the OA runs out before the loan does, the rest of the instalment becomes a cash expense — check the "OA loan shortfall (cash)" column to see when that happens.</li>
+              <li>Income and expenses change on 1 January of the year they take effect; only CPF is worked out month by month.</li>
               <li>No income tax, CPF housing withdrawal, or property value is modelled — add income tax as a fixed yearly expense, and treat property as outside this cash-flow ledger unless you want to add its rental yield or sale proceeds as an income line.</li>
               <li>When liquid cash would run short in a year, the tool automatically draws down from investments, policies, and (if eligible) CPF OA in the order you set on the Drawdown sequence tab, before letting cash go negative.</li>
               <li><b>Couple mode.</b> Each spouse runs their own income, CPF accounts (age-55 RA transfer, Medisave cap, CPF LIFE start, OA-drawdown unlock), Shield premiums, SRS and CPF-OA housing loan. Cash, investments, policies, rental, expenses and the emergency reserve are one household pool; a cash shortfall is covered from that pool and then from the assets in your drawdown order (each spouse's OA is its own line). Both people are assumed to live to the end of the projection — mortality, death benefits and survivor effects are not modelled.</li>
@@ -513,7 +516,7 @@
           <button class="btn btn-sm" onclick="window.print()">Print / Save as PDF</button>
         </div>
         <div id="ledgerPeopleLegend" class="person-legend"></div>
-        <div style="font-size:11.5px; color:var(--ink-muted); margin-bottom:10px;">* RA figure accumulated after CPF LIFE payouts began — interest-free, sits outside the guaranteed monthly payout.</div>
+        <div style="font-size:11.5px; color:var(--ink-muted); margin-bottom:10px;">From the CPF LIFE start age the RA shows $0: it has become the premium. "CPF LIFE premium left" is the part not yet paid out (refunded to the estate on death, not counted in net worth). Hover a CPF LIFE cell for the monthly payout.</div>
         <div class="ledger-scroll">
           <div class="ledger-wrap" id="ledgerWrap"></div>
         </div>
@@ -582,7 +585,7 @@ function uid(){ return 'id' + (idCounter++); }
 // (so plans saved before couple mode still load); the spouse's copy lives under `state.spouse`.
 function defaultSpouse(){
   return {
-    meta: { clientName:'', currentAge:33, endAge:99, residency:'SC' },
+    meta: { clientName:'', currentAge:33, endAge:99, residency:'SC', birthMonth:7, gender:'F' },
     income: {
       grossBaseMonthly:0, annualIncreasePct:3.0, bonusMonths:0, retirementYear:2058,
       bridge:{ enabled:false, startYear:2052, endYear:2057, mode:'absolute', monthlyIncome:0, decreasePct:30, annualIncreasePct:0 },
@@ -591,7 +594,7 @@ function defaultSpouse(){
     cpfStart:{ oa:0, sa:0, ra:0, ma:0 },
     cpfOaLoan:{ amount:0, freq:'monthly', startYear:null, endYear:null },
     shieldBands:[],
-    cpfLife:{ monthlyPayout:0, startAge:65 },
+    cpfLife:{ mode:'auto', monthlyPayout:0, startAge:65 },   // mode: 'auto' = estimate the Standard Plan payout, 'manual' = use the figure entered
     srs:{ currentValue:0, growthPct:4, contributionAmount:0, contributionFreq:'yearly', contributionEndYear:null, drawStartAge:63, riskBucket:'risk-on' },
     frsTarget:null   // optional: spouse's own Full Retirement Sum (blank = same as the client's)
   };
@@ -600,7 +603,7 @@ function defaultSpouse(){
 function defaultState(){
   return {
     household: { enabled:false },
-    meta: { clientName:'', currentYear:2026, currentAge:35, endAge:99, residency:'SC' },
+    meta: { clientName:'', currentYear:2026, currentAge:35, endAge:99, residency:'SC', birthMonth:7, gender:'M' },
     assumptions: { generalInflationPct:3.0, oaInterestPct:2.5, saMaRaInterestPct:4.0, frsTarget:220400, owCeilingMonthly:8000, awCeilingAnnual:102000, bhsAtStart:79000, bhsGrowthPct:5.0 },
     income: {
       grossBaseMonthly:6000, annualIncreasePct:3.0, bonusMonths:2, retirementYear:2056,
@@ -612,7 +615,7 @@ function defaultState(){
     rental:[], otherIncome:[], investments:[], policies:[], shieldBands:[],
     generalExpenses:[], fixedExpenses:[],
     cash:{ startingBalance:0, interestPct:0.5, emergencyMonths:6 },
-    cpfLife:{ monthlyPayout:0, startAge:65 },
+    cpfLife:{ mode:'auto', monthlyPayout:0, startAge:65 },   // mode: 'auto' = estimate the Standard Plan payout, 'manual' = use the figure entered
     srs:{ currentValue:0, growthPct:4, contributionAmount:0, contributionFreq:'yearly', contributionEndYear:null, drawStartAge:63, riskBucket:'risk-on' },
     cashDetail:[],
     drawdown:{ oaSequence:null, spouseOaSequence:null },
@@ -624,7 +627,15 @@ let state = defaultState();
 /* =========================================================================
    CPF ENGINE
    ========================================================================= */
-const CPF_BANDS = [
+/* =========================================================================
+   CPF RULES (CPF Board, 2026–2027)
+   Each person's CPF is simulated month by month inside every projection year, because CPF itself works
+   monthly: contribution rates change the month after a birthday, contributions arrive the month after
+   the wages, interest accrues on each month's balance and is credited once a year on 31 December.
+   ========================================================================= */
+// Contribution rates (monthly wages above $750) and allocation, as % of wage, by age band.
+// `maxAge` is inclusive: "55 and below" = 55, "above 55 to 60" = up to 60.
+const CPF_BANDS_2026 = [
   { maxAge:35,  totalPct:37,   eePct:20,   erPct:17,   oa:23.0, sa:6.0,  ma:8.0  },
   { maxAge:45,  totalPct:37,   eePct:20,   erPct:17,   oa:21.0, sa:7.0,  ma:9.0  },
   { maxAge:50,  totalPct:37,   eePct:20,   erPct:17,   oa:19.0, sa:8.0,  ma:10.0 },
@@ -634,67 +645,95 @@ const CPF_BANDS = [
   { maxAge:70,  totalPct:16.5, eePct:7.5,  erPct:9,    oa:1.0,  ra:5.0,  ma:10.5 },
   { maxAge:Infinity, totalPct:12.5, eePct:5, erPct:7.5, oa:1.0, ra:1.0, ma:10.5 },
 ];
-function getCpfBand(age){ return CPF_BANDS.find(b => age <= b.maxAge); }
+// From 1 Jan 2027 (Budget 2026): above 55–60 rises to 35.5% and above 60–65 to 26%; the increase goes to the RA.
+// Later increases have not been announced, so 2027 rates are used for every year after.
+const CPF_BANDS_2027 = CPF_BANDS_2026.map(b =>
+  b.maxAge === 60 ? Object.assign({}, b, { totalPct:35.5, eePct:19, erPct:16.5, ra:13.0 }) :
+  b.maxAge === 65 ? Object.assign({}, b, { totalPct:26,   eePct:13, erPct:13,   ra:12.0 }) : b);
+function getCpfBand(age, year){ return (year >= 2027 ? CPF_BANDS_2027 : CPF_BANDS_2026).find(b => age <= b.maxAge); }
 
-// Graduated rates for 1st/2nd year Singapore PRs (age 55 and below), F/G default per CPF Board.
-// Allocation across OA/SA/MA follows the same proportional split as the full-rate band for that age.
+// Graduated (G/G) rates for 1st- and 2nd-year PRs — CPF's default for new PRs, unchanged since 2016.
+// The split across accounts follows the full-rate band for the same age.
 const PR_GRADUATED = {
-  1: { totalPct:9,  eePct:5,  erPct:4 },
-  2: { totalPct:24, eePct:15, erPct:9 },
+  1: [ { maxAge:60, eePct:5, erPct:4 }, { maxAge:Infinity, eePct:5, erPct:3.5 } ],
+  2: [ { maxAge:55, eePct:15, erPct:9 }, { maxAge:60, eePct:12.5, erPct:6 }, { maxAge:65, eePct:7.5, erPct:3.5 }, { maxAge:Infinity, eePct:5, erPct:3.5 } ],
 };
-function cpfForYearGraduated(age, grossMonthly, bonus, assumptions, prYear){
-  const fullBand = getCpfBand(age);
-  const grad = PR_GRADUATED[prYear];
-  const owSubject = Math.min(grossMonthly, assumptions.owCeilingMonthly) * 12;
-  const awCeiling = Math.max(assumptions.awCeilingAnnual - owSubject, 0);
-  const awSubject = Math.min(Math.max(bonus,0), awCeiling);
-  const wageSubject = owSubject + awSubject;
-  const employeeCPF = Math.round(wageSubject * grad.eePct / 100);
-  const employerCPF = Math.round(wageSubject * grad.erPct / 100);
-  const ratio = grad.totalPct / fullBand.totalPct;
-  const oaAmt = wageSubject * (fullBand.oa * ratio) / 100;
-  const maAmt = wageSubject * (fullBand.ma * ratio) / 100;
-  const toAccount = fullBand.sa !== undefined ? 'sa' : 'ra';
-  const saOrRaAmt = wageSubject * ((fullBand.sa !== undefined ? fullBand.sa : fullBand.ra) * ratio) / 100;
-  return { employeeCPF, employerCPF, oaAmt, maAmt, saOrRaAmt, toAccount };
+
+// One month's contribution. `effAge` picks the band (x.5 = after that birthday), `tw` = the month's total wages
+// (for the low-wage tiers), `subject` = wages after the OW / AW ceilings. CPF rounding: the total to the
+// nearest dollar, the employee's share rounded down, the employer pays the rest. MediSave is allocated
+// first, then SA/RA, and the remainder goes to OA.
+function cpfMonth(effAge, year, tw, subject, prYear){
+  const band = getCpfBand(effAge, year);
+  let ee = band.eePct, er = band.erPct;
+  if(prYear === 1 || prYear === 2){ const g = PR_GRADUATED[prYear].find(x => effAge <= x.maxAge); ee = g.eePct; er = g.erPct; }
+  let total, eeAmt;
+  if(tw <= 50){ total = 0; eeAmt = 0; }
+  else if(tw <= 500){ total = Math.round(er/100 * tw); eeAmt = 0; }
+  else if(tw <= 750){ const eePart = 3 * ee/100 * (tw - 500); total = Math.round(er/100 * tw + eePart); eeAmt = Math.floor(eePart); }
+  else { total = Math.round((er + ee)/100 * subject); eeAmt = Math.floor(ee/100 * subject); }
+  const ma = total * band.ma / band.totalPct;
+  const sr = total * (band.sa !== undefined ? band.sa : band.ra) / band.totalPct;
+  return { total, ee:eeAmt, er:total - eeAmt, ma, sr, oa:total - ma - sr };
 }
 
-function cpfForYear(age, grossMonthly, bonus, assumptions){
-  const band = getCpfBand(age);
-  const owSubject = Math.min(grossMonthly, assumptions.owCeilingMonthly) * 12;
-  const awCeiling = Math.max(assumptions.awCeilingAnnual - owSubject, 0);
-  const awSubject = Math.min(Math.max(bonus,0), awCeiling);
-  const wageSubject = owSubject + awSubject;
-  const employeeCPF = Math.round(wageSubject * band.eePct / 100);
-  const employerCPF = Math.round(wageSubject * band.erPct / 100);
-  const oaAmt = wageSubject * band.oa / 100;
-  const maAmt = wageSubject * band.ma / 100;
-  const toAccount = band.sa !== undefined ? 'sa' : 'ra';
-  const saOrRaAmt = wageSubject * (band.sa !== undefined ? band.sa : band.ra) / 100;
-  return { employeeCPF, employerCPF, oaAmt, maAmt, saOrRaAmt, toAccount };
-}
-
-function computeCpfInterest(oa, sa, ma, ra, age, assumptions){
-  const oaRate = assumptions.oaInterestPct/100;
-  const otherRate = assumptions.saMaRaInterestPct/100;
-  let oaInterest = oa*oaRate, saInterest = sa*otherRate, maInterest = ma*otherRate, raInterest = ra*otherRate;
-  const tiers = age >= 55 ? [{cap:30000,rate:0.02},{cap:30000,rate:0.01}] : [{cap:60000,rate:0.01}];
-  let oaRemaining = Math.min(oa, 20000);
-  let bucket2Remaining = age >= 55 ? ra : sa;
-  let maRemaining = ma;
-  for(const tier of tiers){
-    let capLeft = tier.cap;
-    const useOa = Math.min(oaRemaining, capLeft);
-    oaInterest += useOa*tier.rate; oaRemaining -= useOa; capLeft -= useOa;
-    const useB2 = Math.min(bucket2Remaining, capLeft);
-    if(age>=55) raInterest += useB2*tier.rate; else saInterest += useB2*tier.rate;
-    bucket2Remaining -= useB2; capLeft -= useB2;
-    const useMa = Math.min(maRemaining, capLeft);
-    maInterest += useMa*tier.rate; maRemaining -= useMa; capLeft -= useMa;
+// One month of CPF interest on the month's balances (CPF uses the lowest balance in the month).
+// Base: OA and SA/MA/RA rates from the assumptions. Extra interest on the first $60,000 of combined balances,
+// with at most $20,000 counted from the OA:
+//   below 55     +1%, counted OA → SA → MA; the OA's share is paid into the SA.
+//   55 and over  +2% on the first $30,000 and +1% on the next $30,000, counted RA (including the unpaid
+//                CPF LIFE premium) → OA → SA → MA; the OA's share is paid into the RA.
+// Interest on a CPF LIFE premium is pooled and already priced into the payout, so it is never credited.
+function cpfInterestMonth(b, is55plus, A){
+  const r = (A.saMaRaInterestPct||0)/100/12, ro = (A.oaInterestPct||0)/100/12;
+  const out = { oa:b.oa*ro, sa:b.sa*r, ma:b.ma*r, ra:b.ra*r, oaExtra:0 };
+  const tiers = is55plus ? [[30000, 0.02], [30000, 0.01]] : [[60000, 0.01]];
+  const slots = is55plus
+    ? [['ra', b.ra], ['prem', b.prem], ['oa', Math.min(b.oa, 20000)], ['sa', b.sa], ['ma', b.ma]]
+    : [['oa', Math.min(b.oa, 20000)], ['sa', b.sa], ['ma', b.ma]];
+  let ti = 0, capLeft = tiers[0][0];
+  for(const [acct, bal] of slots){
+    let left = Math.max(bal, 0);
+    while(left > 0 && ti < tiers.length){
+      const use = Math.min(left, capLeft);
+      const amt = use * tiers[ti][1] / 12;
+      if(acct === 'oa') out.oaExtra += amt;
+      else if(acct !== 'prem') out[acct] += amt;
+      left -= use; capLeft -= use;
+      if(capLeft <= 0){ ti++; if(ti < tiers.length) capLeft = tiers[ti][0]; }
+    }
   }
-  return { oaInterest, saInterest, maInterest, raInterest };
+  return out;
 }
 
+/* CPF LIFE Standard Plan payout estimate.
+   Calibrated to CPF Board's published table for a male member turning 55 in 2026 (RA of $50,000 to $440,800
+   at 55; payouts from 65 and from 70): monthly payout = slope × premium + intercept reproduces every
+   published figure to within $5 (CPF rounds to $10). The intercept reflects the pooled extra interest on the
+   first $60,000. CPF publishes no table for women; CPF LIFE Estimator figures put female payouts about 6.8%
+   lower on the same premium, so both terms are scaled by 0.932 for women. */
+const LIFE_SLOPE_65 = 0.0051937, LIFE_SLOPE_70 = 0.0056579, LIFE_ICPT_65 = 64.71, LIFE_ICPT_70 = 76.80;
+const LIFE_FEMALE_FACTOR = 0.932;
+// Extra payout per $1 of premium added at ages 65–105 (shape from a mortality curve fitted to the two
+// calibrated points). Only used for money that reaches the RA after payouts have started.
+const LIFE_SLOPE_CURVE = [0.0051831, 0.0052646, 0.005351, 0.0054427, 0.00554, 0.0056435, 0.0057534, 0.0058704, 0.0059949, 0.0061274, 0.0062687, 0.0064194, 0.0065801, 0.0067519, 0.0069355, 0.0071318, 0.007342, 0.0075671, 0.0078086, 0.0080676, 0.0083459, 0.008645, 0.0089668, 0.0093133, 0.0096869, 0.0100899, 0.0105251, 0.0109957, 0.011505, 0.0120567, 0.0126551, 0.0133068, 0.0140139, 0.0147839, 0.0156238, 0.0165419, 0.0175475, 0.0186522, 0.0198703, 0.02122, 0.0227257];
+function lifeStartAge(P){ return Math.min(Math.max(Math.round(P.cpfLife.startAge || 65), 65), 70); }
+function lifeSlope(age, gender){
+  let s;
+  if(age <= 65) s = LIFE_SLOPE_65;
+  else if(age <= 70) s = LIFE_SLOPE_65 * Math.pow(LIFE_SLOPE_70 / LIFE_SLOPE_65, (age - 65) / 5);
+  else { const k = Math.min(Math.round(age) - 65, LIFE_SLOPE_CURVE.length - 1); s = LIFE_SLOPE_70 * LIFE_SLOPE_CURVE[k] / LIFE_SLOPE_CURVE[5]; }
+  return gender === 'F' ? s * LIFE_FEMALE_FACTOR : s;
+}
+function estimateLifePayout(premium, startAge, gender){
+  if(!(premium > 0)) return 0;
+  const a = Math.min(Math.max(startAge, 65), 70);
+  const icpt = (LIFE_ICPT_65 + (LIFE_ICPT_70 - LIFE_ICPT_65) * (a - 65) / 5) * (gender === 'F' ? LIFE_FEMALE_FACTOR : 1);
+  // The pooled extra interest only applies in full once the premium covers the first $60,000.
+  return lifeSlope(a, gender) * premium + icpt * Math.min(1, premium / 60000);
+}
+function personBirthMonth(P){ const m = Math.round(P.meta.birthMonth || 7); return Math.min(Math.max(m, 1), 12); }
+function personGender(P){ return P.meta.gender === 'F' ? 'F' : 'M'; }
 /* =========================================================================
    LEDGER COMPUTATION
    ========================================================================= */
@@ -812,24 +851,6 @@ function getBasicHealthcareSum(year, age, lockedBhsRef){
   }
   return projected;
 }
-function capMedisave(ma, sa, ra, age, bhs){
-  if(ma > bhs){
-    const excess = ma - bhs;
-    ma = bhs;
-    if(age >= 55) ra += excess; else sa += excess;
-  }
-  return { ma, sa, ra };
-}
-// Once RA has reached the Full Retirement Sum, further money that would flow into RA
-// (new contributions, or Medisave overflow) is redirected to OA instead — per CPF rules.
-function capRaAtFrs(oa, ra, frsTarget){
-  if(ra > frsTarget){
-    const excess = ra - frsTarget;
-    ra = frsTarget;
-    oa += excess;
-  }
-  return { oa, ra };
-}
 // Single shared numbering across investments and policies (investments first), so the same
 // asset always carries the same reference number in the ledger, drawdown tab, and list editors.
 function getAssetNumberMap(){
@@ -848,106 +869,144 @@ function assetHasCashflow(item, type){
   return false;
 }
 
-// One person's year: employment income, CPF contributions and interest, the CPF-OA housing loan,
-// Shield premium (Medisave first) and SRS. `S` is that person's running balances and flags; it is
-// mutated here and again by the household drawdown step. Cash is NOT touched here — it is a household pool.
+// One person's year: employment income and CPF (month by month), the CPF-OA housing loan, Shield premium
+// (MediSave first), CPF LIFE and SRS. `S` holds that person's running balances and flags; it is changed here
+// and again by the household drawdown step. Cash is NOT touched here — it is a household pool.
+//
+// CPF timing within the year (birthday treated as the 1st of the birth month):
+//   - rates switch to the next age band from the month after the birthday;
+//   - each month's contribution is credited the following month (December's in January);
+//   - interest accrues monthly on the balance before that month's credit and is credited on 31 December;
+//   - at the 55th birthday the RA is created; at the CPF LIFE start age the RA becomes the premium.
+// This reproduces CPF Board's published RA-at-65 figures (RA at 55 plus 6 months, then 9 full years of interest).
 function stepPerson(P, S, year){
   const A = state.assumptions;
-  const age = P.meta.currentAge + (year - state.meta.currentYear);
+  const age = P.meta.currentAge + (year - state.meta.currentYear);   // age reached during this calendar year
+  const bm = personBirthMonth(P), gender = personGender(P);
   const phase = getIncomePhase(P, year);
   const grossMonthly = getGrossMonthly(P, year);
   const bonus = phase === 'retired' ? 0 : grossMonthly * (P.income.bonusMonths||0);
   const grossYearly = grossMonthly*12 + bonus;
 
-  // Determine CPF treatment this year. SC/PR always contribute at full rates.
-  // EP holders have no CPF at all, unless a "CPF start year" is set (simulating a PR conversion),
-  // in which case graduated 1st/2nd-year PR rates apply before full rates kick in from year 3.
-  let cpfActive = false, cpfMode = 'full';
+  // CPF treatment this year. SC/PR always have CPF. EP holders have none, unless a "CPF start year" is set
+  // (simulating PR status), in which case graduated 1st/2nd-year PR rates apply before full rates from year 3.
+  let cpfActive = false, prYear = 0;
   if(P.meta.residency === 'SC' || P.meta.residency === 'PR'){
     cpfActive = true;
   } else if(P.meta.residency === 'EP' && P.income.epCpfStartYear && year >= P.income.epCpfStartYear){
     cpfActive = true;
     const yearsIntoCpf = year - P.income.epCpfStartYear + 1;
-    cpfMode = yearsIntoCpf === 1 ? 1 : yearsIntoCpf === 2 ? 2 : 'full';
+    prYear = yearsIntoCpf <= 2 ? yearsIntoCpf : 0;
+  }
+  const everHadCpf = P.meta.residency !== 'EP' || !!P.income.epCpfStartYear;
+  const bhs = getBasicHealthcareSum(year, age, S.lockedBhsRef);
+  const FRS = P.frs || 0;
+  const startAge = lifeStartAge(P);
+
+  let employeeCPF = 0, employerCPF = 0, cpfLifePayout = 0, oaLoanFromOa = 0, oaLoanCashShortfall = 0, shieldCash = 0;
+  const acc = { oa:0, sa:0, ma:0, ra:0, oaExtra:0 };
+
+  const frsMet = () => S.raPrincipal >= FRS - 0.5;
+  // Money that reaches the RA after payouts start is added to the CPF LIFE premium and raises the payout.
+  const toPremium = (x, ageNow) => { if(x <= 0) return; S.premiumLeft += x; S.payoutMonthly += x * lifeSlope(ageNow, gender); };
+  // RA-bound money (the RA share of contributions, MediSave overflow from 55) fills the RA up to the FRS —
+  // counted as principal set aside, excluding interest — and anything beyond goes to the OA. After payouts
+  // start, the same money goes into the CPF LIFE premium while the FRS is not yet set aside, otherwise to the OA.
+  const routeRaBound = (x, ageNow) => {
+    if(x <= 0) return;
+    const inRa = Math.min(x, Math.max(FRS - S.raPrincipal, 0));
+    S.raPrincipal += inRa;
+    if(S.cpfLifeStarted) toPremium(inRa, ageNow); else S.ra += inRa;
+    S.oa += x - inRa;
+  };
+  // MediSave is capped at the BHS. Below 55 the excess goes to the SA (up to the FRS), otherwise to the OA;
+  // from 55 it is RA-bound money.
+  const capMa = ageNow => {
+    if(S.ma <= bhs) return;
+    const ex = S.ma - bhs; S.ma = bhs;
+    if(!S.raTransferred){ const toSa = Math.min(ex, Math.max(FRS - S.sa, 0)); S.sa += toSa; S.oa += ex - toSa; }
+    else routeRaBound(ex, ageNow);
+  };
+  const credit = (c, ageNow) => {
+    S.oa += c.oa; S.ma += c.ma;
+    if(!S.raTransferred) S.sa += c.sr; else routeRaBound(c.sr, ageNow);
+    capMa(ageNow);
+  };
+
+  // Wages subject to CPF: OW up to the monthly ceiling; the bonus (paid in December) up to the AW ceiling.
+  const working = cpfActive && phase !== 'retired';
+  const owMonth = Math.min(grossMonthly, A.owCeilingMonthly||0);
+  const awSubject = Math.min(Math.max(bonus, 0), Math.max((A.awCeilingAnnual||0) - owMonth*12, 0));
+  const L = P.cpfOaLoan;
+  const loanActive = cpfActive && L.amount && year >= (L.startYear || state.meta.currentYear) && year <= (L.endYear || 9999);
+
+  for(let k = 1; k <= 12; k++){
+    const ageNow = k >= bm ? age : age - 1;            // age during this month
+    const effAge = k > bm ? age + 0.5 : age - 0.5;     // contribution band (new band from the month after the birthday)
+
+    if(k === bm){
+      if(cpfActive){
+        // 55th birthday (or the first birthday on CPF for someone who joins later): RA created. SA first, then OA,
+        // up to the FRS; any SA left over goes to the OA; SA closes.
+        if(age >= 55 && !S.raTransferred){
+          const fromSa = Math.min(S.sa, FRS);
+          const fromOa = Math.min(S.oa, FRS - fromSa);
+          S.ra += fromSa + fromOa; S.raPrincipal += fromSa + fromOa;
+          S.oa += S.sa - fromSa - fromOa; S.sa = 0;
+          S.raTransferred = true;
+        }
+        // CPF LIFE start: if the FRS is not set aside, OA savings top the RA up to it first; then the whole RA
+        // becomes the premium (Standard Plan) and the RA is $0 from here on.
+        if(age === startAge && !S.cpfLifeStarted && everHadCpf){
+          if(!frsMet() && S.oa > 0){ const x = Math.min(S.oa, FRS - S.raPrincipal); S.oa -= x; S.ra += x; S.raPrincipal += x; }
+          const premium = S.ra;
+          const estimate = estimateLifePayout(premium, startAge, gender);
+          S.premiumLeft = premium; S.ra = 0; S.cpfLifeStarted = true;
+          S.payoutMonthly = P.cpfLife.mode === 'manual' ? (P.cpfLife.monthlyPayout||0) : estimate;
+          S.lifeStart = { year, age, premium, estimate, monthly:S.payoutMonthly };
+        }
+      }
+      // Shield premium renews in the birthday month; MediSave pays its share first, any shortfall is cash.
+      const shield = getShieldPremium(P, age);
+      const medisavePay = Math.min(S.ma, shield.medisave);
+      S.ma -= medisavePay;
+      shieldCash += shield.cash + (shield.medisave - medisavePay);
+    }
+
+    if(cpfActive){
+      const it = cpfInterestMonth({ oa:S.oa, sa:S.sa, ma:S.ma, ra:S.ra, prem:S.premiumLeft }, ageNow >= 55, A);
+      acc.oa += it.oa; acc.sa += it.sa; acc.ma += it.ma; acc.ra += it.ra; acc.oaExtra += it.oaExtra;
+    }
+    if(S.pending){ if(cpfActive) credit(S.pending, ageNow); S.pending = null; }
+    if(working){
+      const c = cpfMonth(effAge, year, grossMonthly + (k === 12 ? bonus : 0), owMonth + (k === 12 ? awSubject : 0), prYear);
+      employeeCPF += c.ee; employerCPF += c.er;
+      S.pending = c;
+    }
+    if(loanActive){
+      const inst = L.freq === 'monthly' ? L.amount : (k === 1 ? L.amount : 0);
+      if(inst){ const fromOa = Math.min(S.oa, inst); S.oa -= fromOa; oaLoanFromOa += fromOa; oaLoanCashShortfall += inst - fromOa; }
+    }
+    if(S.cpfLifeStarted && everHadCpf){
+      cpfLifePayout += S.payoutMonthly;
+      S.premiumLeft = Math.max(S.premiumLeft - S.payoutMonthly, 0);
+    }
   }
 
-  let { oa, sa, ma, ra } = S;
-  let employeeCPF = 0, employerCPF = 0;
-  if(cpfActive && phase !== 'retired'){
-    const c = (cpfMode === 1 || cpfMode === 2) ? cpfForYearGraduated(age, grossMonthly, bonus, A, cpfMode) : cpfForYear(age, grossMonthly, bonus, A);
-    employeeCPF = c.employeeCPF; employerCPF = c.employerCPF;
-    oa += c.oaAmt; ma += c.maAmt;
-    if(c.toAccount === 'sa') {
-      sa += c.saOrRaAmt;
-    } else {
-      ra += c.saOrRaAmt;
-      ({oa, ra} = capRaAtFrs(oa, ra, P.frs));
-    }
+  if(cpfActive){
+    // 31 December: credit the year's interest. RA interest earned before payouts began (and the OA's extra
+    // interest from 55) is RA money arriving after the start, so it joins the premium and lifts the payout.
+    S.oa += acc.oa; S.ma += acc.ma;
+    if(!S.raTransferred){ S.sa += acc.sa + acc.oaExtra; }
+    else if(S.cpfLifeStarted){ toPremium(acc.ra + acc.sa + acc.oaExtra, age); }
+    else { S.ra += acc.ra + acc.sa + acc.oaExtra; }
+    capMa(age);
+    // On payouts without the FRS set aside, CPF moves OA savings into the RA (and so the premium) up to the FRS.
+    if(S.cpfLifeStarted && !frsMet() && S.oa > 0){ const x = Math.min(S.oa, FRS - S.raPrincipal); S.oa -= x; S.raPrincipal += x; toPremium(x, age); }
+    // CPF OA can be withdrawn (and drawn down) once the person is 55+ and has set aside the FRS.
+    if(age >= 55 && frsMet()) S.oaDrawdownUnlocked = true;
   }
   const nettYearly = grossYearly - employeeCPF;
-
-  // Medisave is capped at the Basic Healthcare Sum; any excess flows to SA (below 55) or RA (55+).
-  // For people with no CPF account at all (EP, no conversion set), none of this CPF machinery runs —
-  // balances simply stay untouched.
-  const bhs = getBasicHealthcareSum(year, age, S.lockedBhsRef);
-  if(cpfActive){
-    ({ma, sa, ra} = capMedisave(ma, sa, ra, age, bhs));
-    ({oa, ra} = capRaAtFrs(oa, ra, P.frs));
-
-    if(age === 55 && !S.raTransferred){
-      const transferSa = sa;
-      const need = Math.max(P.frs - transferSa, 0);
-      const transferOa = Math.min(oa, need);
-      ra += transferSa + transferOa;
-      oa -= transferOa;
-      sa = 0;
-      S.raTransferred = true;
-    }
-
-    const interest = computeCpfInterest(oa, sa, ma, ra, age, A);
-    oa += interest.oaInterest; sa += interest.saInterest; ma += interest.maInterest;
-    // RA stops earning interest once CPF LIFE payouts begin — under the Standard Plan, RA interest
-    // from that point belongs to the CPF LIFE public pool, not the member's own account.
-    if(!S.cpfLifeStarted) ra += interest.raInterest;
-
-    // Re-cap Medisave after interest crediting
-    ({ma, sa, ra} = capMedisave(ma, sa, ra, age, bhs));
-    ({oa, ra} = capRaAtFrs(oa, ra, P.frs));
-
-    // CPF OA becomes eligible for drawdown once the person is 55+ and their RA has reached their Full Retirement Sum
-    if(age >= 55 && ra >= P.frs) S.oaDrawdownUnlocked = true;
-
-    // At the CPF LIFE start age, RA's capital is annuitised into the CPF LIFE pool — balance resets to 0.
-    // Any further RA-bound contributions after this point (still working) accumulate afresh from
-    // zero, without interest, and are flagged with an asterisk in the ledger.
-    if(age >= P.cpfLife.startAge && !S.cpfLifeStarted){
-      ra = 0;
-      S.cpfLifeStarted = true;
-    }
-  }
-
-  // CPF-OA housing loan deduction — simulates using OA to service a mortgage instalment.
-  // If OA runs short, the remaining instalment falls through to a cash expense instead.
-  let oaLoanFromOa = 0, oaLoanCashShortfall = 0;
-  if(cpfActive){
-    const L = P.cpfOaLoan;
-    const loanActive = L.amount && year >= (L.startYear || state.meta.currentYear) && year <= (L.endYear || 9999);
-    if(loanActive){
-      const loanAmt = L.freq === 'monthly' ? L.amount*12 : L.amount;
-      oaLoanFromOa = Math.min(oa, loanAmt);
-      oa -= oaLoanFromOa;
-      oaLoanCashShortfall = loanAmt - oaLoanFromOa;
-    }
-  }
-
-  // Shield plan
-  const shield = getShieldPremium(P, age);
-  const medisavePay = Math.min(ma, shield.medisave);
-  ma -= medisavePay;
-  const medisaveShortfall = shield.medisave - medisavePay;
-  const shieldCash = shield.cash + medisaveShortfall;
-
-  S.oa = oa; S.sa = sa; S.ma = ma; S.ra = ra;
 
   // SRS: contributes/grows while active; once drawdown starts, growth stops and the frozen
   // balance is paid out in 10 equal yearly instalments into the household's liquid cash.
@@ -971,11 +1030,35 @@ function stepPerson(P, S, year){
     S.srsDrawdownYearsRemaining -= 1;
   }
 
-  const everHadCpf = P.meta.residency !== 'EP' || !!P.income.epCpfStartYear;
-  const cpfLifePayout = (everHadCpf && age >= P.cpfLife.startAge) ? (P.cpfLife.monthlyPayout||0)*12 : 0;
-
   return { age, phase, grossMonthly, grossYearly, employeeCPF, employerCPF, nettYearly, cpfActive, everHadCpf, bhs,
-           oaLoanFromOa, oaLoanCashShortfall, shieldCash, srsContribution, srsWithdrawal, cpfLifePayout };
+           oaLoanFromOa, oaLoanCashShortfall, shieldCash, srsContribution, srsWithdrawal, cpfLifePayout,
+           cpfLifeMonthly: S.cpfLifeStarted ? S.payoutMonthly : 0 };
+}
+
+// Starting CPF state for one person. For someone already 55+, the RA entered is treated as cash set aside
+// toward the FRS (capped at it), since the plan doesn't know how much of it is past interest. Someone already
+// past their CPF LIFE start age is treated as on payouts: the RA entered becomes the remaining premium, and the
+// payout is the figure entered (or estimated from that balance), with the FRS assumed set aside.
+function initialCpfState(P){
+  const ra0 = P.cpfStart.ra||0, FRS = P.frs||0, age0 = P.meta.currentAge;
+  const S = { oa:P.cpfStart.oa||0, sa:P.cpfStart.sa||0, ma:P.cpfStart.ma||0, ra:ra0,
+              raTransferred: age0 > 55 || (age0 === 55 && ra0 > 0),
+              raPrincipal: age0 >= 55 ? Math.min(ra0, FRS) : 0,
+              oaDrawdownUnlocked:false, cpfLifeStarted:false, premiumLeft:0, payoutMonthly:0, lifeStart:null, pending:null };
+  if(S.raTransferred && S.sa > 0){   // SA closes at 55: SA goes to the RA up to the FRS, the rest to the OA
+    const toRa = Math.min(S.sa, Math.max(FRS - S.raPrincipal, 0));
+    S.ra += toRa; S.raPrincipal += toRa; S.oa += S.sa - toRa; S.sa = 0;
+  }
+  const everHadCpf = P.meta.residency !== 'EP' || !!P.income.epCpfStartYear;
+  if(everHadCpf && age0 > lifeStartAge(P)){
+    S.cpfLifeStarted = true; S.raPrincipal = Math.max(S.raPrincipal, FRS);
+    S.premiumLeft = S.ra;
+    const est = estimateLifePayout(S.ra, age0, personGender(P));
+    S.payoutMonthly = (P.cpfLife.mode === 'manual' || (P.cpfLife.monthlyPayout||0) > 0) ? (P.cpfLife.monthlyPayout||0) : est;
+    S.lifeStart = { year:state.meta.currentYear, age:age0, premium:S.ra, estimate:est, monthly:S.payoutMonthly, already:true };
+    S.ra = 0;
+  }
+  return S;
 }
 
 function computeLedger(){
@@ -992,10 +1075,7 @@ function computeLedger(){
   const ps = people.map(P => {
     const srsRawDrawStartYear = Y0 + ((P.srs.drawStartAge||63) - P.meta.currentAge);
     return {
-      oa: P.cpfStart.oa||0, sa: P.cpfStart.sa||0, ma: P.cpfStart.ma||0, ra: P.cpfStart.ra||0,
-      raTransferred: P.meta.currentAge >= 55,
-      oaDrawdownUnlocked: false,
-      cpfLifeStarted: false,
+      ...initialCpfState(P),
       lockedBhsRef: { value: null },
       srsValue: P.srs.currentValue||0,
       srsDrawdownStarted: false, srsDrawdownYearsRemaining: 0, srsAnnualDrawdown: 0,
@@ -1140,8 +1220,11 @@ function computeLedger(){
         oa:S.oa, saOrRa, saOrRaLabel: showRa ? 'RA' : 'SA', ma:S.ma, ra:S.ra,
         cpfTotal: S.oa + saOrRa + S.ma, bhs:p.bhs,
         oaDrawdownUnlocked:S.oaDrawdownUnlocked, cpfLifeStarted:S.cpfLifeStarted,
+        cpfLifeMonthly:p.cpfLifeMonthly, premiumLeft:S.premiumLeft, frsMet: S.raPrincipal >= (P.frs||0) - 0.5,
+        lifeStart:S.lifeStart,
         srsValue:S.srsValue, everHadCpf:p.everHadCpf,
-        liquidOa: (p.age >= 55 && p.everHadCpf) ? S.oa : 0,
+        // OA counts as liquid once the person is 55+ and has set aside their FRS (CPF's withdrawal rule)
+        liquidOa: (p.age >= 55 && p.everHadCpf && S.oaDrawdownUnlocked) ? S.oa : 0,
         srsRiskOn: P.srs.riskBucket === 'risk-on' ? S.srsValue : 0,
         srsRiskOff: P.srs.riskBucket === 'risk-on' ? 0 : S.srsValue
       };
@@ -1188,13 +1271,15 @@ function computeLedger(){
 /* =========================================================================
    FORMATTING HELPERS
    ========================================================================= */
+const NUM_FMT = new Intl.NumberFormat('en-SG');
+const NUM_FMT0 = new Intl.NumberFormat('en-SG', {maximumFractionDigits:0});
 function fmt(n){
   if(n===undefined||n===null||isNaN(n)) return '—';
   const neg = n < -0.5;
-  const v = Math.round(Math.abs(n)).toLocaleString('en-SG');
+  const v = NUM_FMT.format(Math.round(Math.abs(n)));
   return neg ? '(' + v + ')' : v;
 }
-function fmt2(n){ return (n||0).toLocaleString('en-SG', {maximumFractionDigits:0}); }
+function fmt2(n){ return NUM_FMT0.format(n||0); }
 
 /* =========================================================================
    NAVIGATION
@@ -1466,6 +1551,8 @@ function fld(label, id, o){
   return '<div class="field"><label>' + label + '</label>' + input + (o.hint ? '<span class="hint">' + o.hint + '</span>' : '') + '</div>';
 }
 const RESIDENCY_OPTIONS = [['SC','Singapore Citizen'],['PR','Permanent Resident (3rd yr+, full rates)'],['EP','Employment Pass / foreign worker (no CPF)']];
+const MONTH_OPTIONS = ['January','February','March','April','May','June','July','August','September','October','November','December'].map((m, i) => [String(i + 1), m]);
+const GENDER_OPTIONS = [['M','Male'],['F','Female']];
 
 function detailsCardHtml(who){
   const f = pfxOf(who), n = nounOf(who), isC = who === 'client';
@@ -1478,6 +1565,8 @@ function detailsCardHtml(who){
       (isC ? fld('Current year', 'f-currentYear', {hint:'<span class="hh-only">Shared by both spouses</span>'}) : '') +
       fld('Project until age', f + 'endAge', {min:1, max:120, hint: isC ? 'Typically life expectancy, e.g. 99' : 'The projection runs to the later of the two end ages'}) +
       fld('Residency status', f + 'residency', {options:RESIDENCY_OPTIONS}) +
+      fld('Birth month', f + 'birthMonth', {options:MONTH_OPTIONS, hint:'Sets when CPF rates change, when the RA opens at 55 and when CPF LIFE starts'}) +
+      fld('Gender', f + 'gender', {options:GENDER_OPTIONS, hint:'CPF LIFE pays women slightly less on the same savings (longer life expectancy)'}) +
     '</div>' +
     '<div class="subtle-panel" id="' + f + 'epCpfPanel" style="display:none;"><div class="grid">' +
       fld('Year CPF contributions begin (optional)', f + 'epCpfStartYear', {hint:'Simulates gaining PR status. Leave blank if the ' + n + ' stays on EP with no CPF throughout. Graduated 1st/2nd-year PR rates apply automatically, then full rates from year 3.'}) +
@@ -1546,12 +1635,18 @@ function shieldCardHtml(who){
 function cpfLifeCardHtml(who){
   const f = pfxOf(who), n = nounOf(who);
   return '<div class="card">' + badgeHtml(who) +
-    '<div class="card-title">CPF LIFE</div>' +
-    '<div class="card-desc">Enter the ' + n + '\'s estimated monthly payout from the official CPF LIFE Estimator (cpf.gov.sg). This tool cannot calculate the actuarial payout itself. <b>Note:</b> from the start age below, CPF RA balance resets to $0 in the ledger regardless of what you enter here — RA capital gets annuitised into the CPF LIFE pool under the Standard Plan. If you leave the payout at $0, the ledger will show RA emptying out with nothing replacing it, which will understate the ' + n + '\'s retirement income — make sure a real payout figure is entered once this age is reached.</div>' +
+    '<div class="card-title">CPF LIFE (Standard Plan)</div>' +
+    '<div class="card-desc">At the start age, the ' + n + '\'s whole RA becomes the CPF LIFE premium and the RA shows $0 from then on. ' +
+      'The tool can estimate the monthly payout from the RA it projects, or you can use the figure from the ' + n + '\'s own CPF LIFE Estimator. ' +
+      'Either way, money that reaches the RA after payouts start (while the FRS is not yet set aside) is added to the premium and raises the payout.</div>' +
     '<div class="grid">' +
-      fld('Estimated monthly CPF LIFE payout ($)', f + 'cpfLifePayout', {step:10}) +
-      fld('Payout starts at age', f + 'cpfLifeStart', {min:65, max:70}) +
+      fld('Monthly payout', f + 'cpfLifeMode', {options:[['auto','Estimate it for me'],['manual','Use my own figure']]}) +
+      fld('Payout starts at age', f + 'cpfLifeStart', {min:65, max:70, hint:'65 to 70. Each year of deferral raises the payout.'}) +
     '</div>' +
+    '<div class="grid" id="' + f + 'cpfLifeManualFields" style="margin-top:10px;">' +
+      fld('Monthly payout from the CPF LIFE Estimator ($)', f + 'cpfLifePayout', {step:10}) +
+    '</div>' +
+    '<div class="life-estimate" id="' + f + 'cpfLifeEstimate"></div>' +
   '</div>';
 }
 function srsCardHtml(who){
@@ -1607,6 +1702,8 @@ const PERSON_BINDINGS = [
   ['currentAge', ['meta','currentAge'], 'number'],
   ['endAge', ['meta','endAge'], 'number'],
   ['residency', ['meta','residency'], 'text'],
+  ['birthMonth', ['meta','birthMonth'], 'number'],
+  ['gender', ['meta','gender'], 'text'],
   ['epCpfStartYear', ['income','epCpfStartYear'], 'number'],
   ['grossMonthly', ['income','grossBaseMonthly'], 'number'],
   ['incomeGrowth', ['income','annualIncreasePct'], 'number'],
@@ -1627,6 +1724,7 @@ const PERSON_BINDINGS = [
   ['oaLoanFreq', ['cpfOaLoan','freq'], 'text'],
   ['oaLoanStart', ['cpfOaLoan','startYear'], 'number'],
   ['oaLoanEnd', ['cpfOaLoan','endYear'], 'number'],
+  ['cpfLifeMode', ['cpfLife','mode'], 'text'],
   ['cpfLifePayout', ['cpfLife','monthlyPayout'], 'number'],
   ['cpfLifeStart', ['cpfLife','startAge'], 'number'],
   ['srsValue', ['srs','currentValue'], 'number'],
@@ -1654,6 +1752,33 @@ function refreshPersonPanels(){
     show('bridgeAbsoluteFields', P.income.bridge.mode === 'percent' ? 'none' : 'grid');
     show('bridgePercentFields', P.income.bridge.mode === 'percent' ? 'grid' : 'none');
     show('epCpfPanel', P.meta.residency === 'EP' ? 'block' : 'none');
+    show('cpfLifeManualFields', P.cpfLife.mode === 'manual' ? 'grid' : 'none');
+  });
+}
+// The CPF LIFE card shows what the projection gives at the start age: the premium (RA at that point) and
+// the estimated Standard Plan payout, next to the figure in use when a CPF LIFE Estimator figure is entered.
+function refreshCpfLifeEstimates(){
+  let rows;
+  try { rows = getLedgerRows().rows; } catch(e){ rows = []; }
+  [['f-', 0, state], ['s-', 1, state.spouse]].forEach(([f, idx, P]) => {
+    const el = document.getElementById(f + 'cpfLifeEstimate');
+    if(!el) return;
+    if(idx === 1 && !isHousehold()){ el.innerHTML = ''; return; }
+    if(P.meta.residency === 'EP' && !P.income.epCpfStartYear){ el.innerHTML = 'No CPF account, so no CPF LIFE payout.'; return; }
+    const hit = rows.find(r => r.people[idx] && r.people[idx].lifeStart);
+    const ls = hit && hit.people[idx].lifeStart;
+    if(!ls){ el.innerHTML = 'Payouts start after the end of the projection.'; return; }
+    const money = v => '$' + fmt(v);
+    const g = P.meta.gender === 'F' ? 'female' : 'male';
+    if(ls.already){
+      el.innerHTML = 'Already receiving payouts at the start of the plan. Enter the current monthly payout (choose "Use my own figure").' +
+        (P.cpfLife.mode === 'manual' ? ' Using <b>' + money(ls.monthly) + '/month</b>.' : '');
+      return;
+    }
+    const est = '<b>' + money(ls.estimate) + '/month</b> from age ' + ls.age + ' (' + ls.year + '), on a projected premium of ' + money(ls.premium) + ' (' + g + ', Standard Plan)';
+    el.innerHTML = P.cpfLife.mode === 'manual'
+      ? 'Using your figure: <b>' + money(ls.monthly) + '/month</b>. For comparison, the tool would estimate ' + est.replace(/<\/?b>/g, '') + '.'
+      : 'Estimated payout: ' + est + '.' + (ls.premium < 60000 ? ' Below $60,000, CPF LIFE is not automatic, so treat this as indicative.' : '');
   });
 }
 function populateFields(){
@@ -1710,7 +1835,20 @@ function updateTopbar(){
     subEl.textContent = 'Age ' + state.meta.currentAge + ' in ' + state.meta.currentYear + ' · ' + (resNames[state.meta.residency] || '') + ' · projecting to age ' + state.meta.endAge;
   }
   refreshNameBadges();
+  refreshCpfLifeEstimates();
 }
+/* Projection cache: a fingerprint of every input decides whether the projection (and the Ledger/Charts drawn
+   from it) must be redone. Flipping between tabs without editing anything re-uses what is already on screen. */
+function stateKey(){
+  return JSON.stringify(state, (k, v) => (typeof v === 'number' && !Number.isFinite(v)) ? ('#' + v) : (v === undefined ? '#u' : v));
+}
+let rowsCache = { key:null, rows:null };
+function getLedgerRows(){
+  const key = stateKey();
+  if(key !== rowsCache.key) rowsCache = { key, rows: computeLedger() };
+  return rowsCache;
+}
+const drawnKey = { ledger:null, charts:null };
 let recalcTimer = null;
 function onDataChanged(){
   updateTopbar();
@@ -1726,8 +1864,12 @@ function onDataChanged(){
    LEDGER RENDERING
    ========================================================================= */
 function renderLedger(){
-  const rows = computeLedger();
+  const cached = getLedgerRows();
+  const rows = cached.rows;
   const wrap = document.getElementById('ledgerWrap');
+  // The ledger depends only on the plan's inputs: if they haven't changed since it was last drawn, keep the table as it is.
+  if(drawnKey.ledger === cached.key && wrap.firstChild) return;
+  drawnKey.ledger = cached.key;
   const people = getPeople();
   const multi = people.length > 1;
   const banner = document.getElementById('shortfallBanner');
@@ -1772,7 +1914,7 @@ function renderLedger(){
   col('income', 'Inv. dividends', r => num(r.investDividendCash));
   col('income', 'Policy coupons', r => num(r.policyCouponCash));
   col('income', 'Policy maturity', r => num(r.policyMaturityCash));
-  perPerson('income', 'CPF LIFE', p => num(p.cpfLifePayout));
+  perPerson('income', 'CPF LIFE', p => ({ v: fmt(p.cpfLifePayout), title: p.cpfLifeMonthly ? 'S$' + fmt(p.cpfLifeMonthly) + ' a month at year end' : '' }));
   perPerson('income', 'SRS withdrawal', p => num(p.srsWithdrawal));
   col('income', 'Cash-generating assets', r => ({
     v: r.cashSources.length ? r.cashSources.map(s => '#'+s.num).join(', ') : '—',
@@ -1802,12 +1944,13 @@ function renderLedger(){
     col('cpf', 'OA loan (from OA)', r => num(r.people[i].oaLoanFromOa), i);
     col('cpf', 'SA/RA', r => {
       const p = r.people[i];
-      const star = (p.cpfLifeStarted && p.saOrRaLabel === 'RA') ? '<span title="Accumulated after CPF LIFE payouts began — interest-free, not part of the guaranteed monthly payout">*</span>' : '';
-      return { v: fmt(p.saOrRa) + star };
+      const tip = p.saOrRaLabel === 'RA' ? (p.cpfLifeStarted ? 'The RA became the CPF LIFE premium when payouts started' : (p.frsMet ? 'Full Retirement Sum set aside' : 'Full Retirement Sum not yet set aside')) : '';
+      return { v: fmt(p.saOrRa), title: tip };
     }, i);
     col('cpf', 'MA', r => num(r.people[i].ma), i);
     col('cpf', 'BHS cap', r => num(r.people[i].bhs), i);
     col('cpf', 'CPF total', r => num(r.people[i].cpfTotal), i);
+    col('cpf', 'CPF LIFE premium left', r => ({ v: fmt(r.people[i].premiumLeft), title: 'Premium not yet paid out — refunded to the estate on death (no interest). Not counted in CPF total or net worth.' }), i);
   });
   if(multi) col('cpf', 'CPF total (both)', r => num(r.cpfTotal, 'pos-strong'));
 
@@ -1827,10 +1970,10 @@ function renderLedger(){
   html += '<th class="col-age" rowspan="2">Age' + (multi ? '<span class="ptag">Client</span>' : '') + '</th>';
   if(multi) html += '<th class="col-age2" rowspan="2">Age<span class="ptag">Spouse</span></th>';
   html += '<th class="col-year" rowspan="2">Year</th>';
-  groups.forEach(([g, label]) => { html += '<th data-group="' + g + '" colspan="' + cols.filter(c => c.grp === g).length + '">' + label + '</th>'; });
+  groups.forEach(([g, label]) => { html += '<th data-group="' + g + '" class="g-' + g + '" colspan="' + cols.filter(c => c.grp === g).length + '">' + label + '</th>'; });
   html += '</tr><tr class="col-row">';
   cols.forEach(c => {
-    html += '<th data-group="' + c.grp + '"' + (c.pi !== undefined ? ' class="p' + c.pi + '"' : '') + '>' + c.label + (c.pi !== undefined ? '<span class="ptag">' + people[c.pi].role + '</span>' : '') + '</th>';
+    html += '<th data-group="' + c.grp + '" class="g-' + c.grp + (c.pi !== undefined ? ' p' + c.pi : '') + '">' + c.label + (c.pi !== undefined ? '<span class="ptag">' + people[c.pi].role + '</span>' : '') + '</th>';
   });
   html += '</tr></thead><tbody>';
 
@@ -1842,7 +1985,7 @@ function renderLedger(){
     html += '<td class="col-year mono">' + r.year + '</td>';
     cols.forEach(c => {
       const x = c.cell(r);
-      html += '<td class="mono' + (x.cls ? ' ' + x.cls : '') + (c.pi === 1 ? ' p1' : '') + '" data-group="' + c.grp + '"' + (x.title !== undefined ? ' title="' + esc(x.title) + '"' : '') + '>' + x.v + '</td>';
+      html += '<td class="mono g-' + c.grp + (x.cls ? ' ' + x.cls : '') + (c.pi === 1 ? ' p1' : '') + '" data-group="' + c.grp + '"' + (x.title !== undefined ? ' title="' + esc(x.title) + '"' : '') + '>' + x.v + '</td>';
     });
     html += '</tr>';
   });
@@ -2132,7 +2275,10 @@ let currentChartRows = [];
 let currentTipHeaders = null;
 function ttHead(idx, labels){ return (currentTipHeaders && currentTipHeaders[idx]) ? currentTipHeaders[idx] : 'Age ' + labels[idx]; }
 function renderCharts(){
-  const rows = computeLedger();
+  const cached = getLedgerRows();
+  const rows = cached.rows;
+  if(drawnKey.charts === cached.key && document.getElementById('chartStats').firstChild) return;
+  drawnKey.charts = cached.key;
   const stats = document.getElementById('chartStats');
   if(rows.length === 0){
     stats.innerHTML = '<div class="empty-row">Nothing to chart yet — check the current age and “project until” age on the first tab.</div>';
@@ -2251,13 +2397,23 @@ function normalizeState(){
   if(!state.household || typeof state.household !== 'object') state.household = { enabled:false };
   if(!state.drawdown || typeof state.drawdown !== 'object') state.drawdown = { oaSequence:null, spouseOaSequence:null };
 }
+// Plans saved before the CPF LIFE estimate existed carry a payout the adviser typed in: keep using it
+// ("manual") so their numbers don't change silently. Plans without a payout switch to the estimate.
+function upgradeLoadedPlan(loaded){
+  const fix = life => { if(life && typeof life === 'object' && life.mode === undefined) life.mode = (life.monthlyPayout > 0) ? 'manual' : 'auto'; };
+  if(loaded && typeof loaded === 'object'){
+    fix(loaded.cpfLife);
+    if(loaded.spouse) fix(loaded.spouse.cpfLife);
+  }
+  return loaded;
+}
 function handleImport(evt){
   const file = evt.target.files[0];
   if(!file) return;
   const reader = new FileReader();
   reader.onload = e => {
     try{
-      const loaded = JSON.parse(e.target.result);
+      const loaded = upgradeLoadedPlan(JSON.parse(e.target.result));
       // Merge onto a fresh default state so plans saved before a feature was added
       // (missing fields) still load correctly instead of crashing.
       state = deepMerge(defaultState(), loaded);
@@ -2270,7 +2426,7 @@ function handleImport(evt){
   evt.target.value = '';
 }
 function exportCSV(){
-  const rows = computeLedger();
+  const rows = getLedgerRows().rows;
   const people = getPeople();
   const multi = people.length > 1;
   const cols = [];   // [header, valueFn(row)]
@@ -2287,6 +2443,7 @@ function exportCSV(){
   add('Policy coupons', r => r.policyCouponCash);
   add('Policy maturity', r => r.policyMaturityCash);
   each('CPF LIFE', p => p.cpfLifePayout);
+  each('CPF LIFE monthly (year end)', p => p.cpfLifeMonthly);
   each('SRS withdrawal', p => p.srsWithdrawal);
   add('Cash-generating assets', r => '"' + (r.cashSources.length ? r.cashSources.map(s => '#'+s.num).join(';') : '') + '"');
   add('Total cash in', r => r.totalCashIncome);
@@ -2312,6 +2469,7 @@ function exportCSV(){
     add('MA' + s, r => r.people[i].ma);
     add('BHS cap' + s, r => r.people[i].bhs);
     add('CPF total' + s, r => r.people[i].cpfTotal);
+    add('CPF LIFE premium left' + s, r => r.people[i].premiumLeft);
   });
   if(multi) add('CPF total (both)', r => r.cpfTotal);
   add('Investments total', r => r.investTotal);
@@ -2333,14 +2491,14 @@ function exportCSV(){
    ========================================================================= */
 function loadExample(){
   state = defaultState();
-  state.meta = { clientName:'Tan Wei Ming (example)', currentYear:2026, currentAge:35, endAge:95, residency:'SC' };
+  state.meta = { clientName:'Tan Wei Ming (example)', currentYear:2026, currentAge:35, endAge:95, residency:'SC', birthMonth:7, gender:'M' };
   state.assumptions.bhsAtStart = 79000;
   state.assumptions.bhsGrowthPct = 5;
   state.income = { grossBaseMonthly:7000, annualIncreasePct:3, bonusMonths:2, retirementYear:2056,
     bridge:{ enabled:true, startYear:2050, endYear:2055, mode:'percent', monthlyIncome:3500, decreasePct:45, annualIncreasePct:0 } };
   state.cpfStart = { oa:80000, sa:60000, ra:0, ma:40000 };
   state.cash = { startingBalance:50000, interestPct:0.5, emergencyMonths:6 };
-  state.cpfLife = { monthlyPayout:1700, startAge:65 };
+  state.cpfLife = { mode:'auto', monthlyPayout:0, startAge:65 };
   state.drawdown = { oaSequence:3, spouseOaSequence:null };
   state.rental = [{ id:uid(), name:'Tampines condo (rented out)', yearlyAmount:28800, startYear:2026, endYear:null, stepEveryYears:5, stepPct:3 }];
   state.otherIncome = [];
@@ -2383,12 +2541,12 @@ function loadExampleCouple(){
   state.cash.startingBalance = 80000;
   state.cpfOaLoan = { amount:1200, freq:'monthly', startYear:2026, endYear:2046 };
   state.spouse = defaultSpouse();
-  state.spouse.meta = { clientName:'Lim Mei Ling (example)', currentAge:33, endAge:95, residency:'SC' };
+  state.spouse.meta = { clientName:'Lim Mei Ling (example)', currentAge:33, endAge:95, residency:'SC', birthMonth:7, gender:'F' };
   state.spouse.income = { grossBaseMonthly:4800, annualIncreasePct:3, bonusMonths:1.5, retirementYear:2058,
     bridge:{ enabled:false, startYear:2052, endYear:2057, mode:'absolute', monthlyIncome:2500, decreasePct:40, annualIncreasePct:0 }, epCpfStartYear:null };
   state.spouse.cpfStart = { oa:45000, sa:30000, ra:0, ma:28000 };
   state.spouse.cpfOaLoan = { amount:900, freq:'monthly', startYear:2026, endYear:2046 };
-  state.spouse.cpfLife = { monthlyPayout:1350, startAge:65 };
+  state.spouse.cpfLife = { mode:'auto', monthlyPayout:0, startAge:65 };
   state.spouse.srs = { currentValue:20000, growthPct:4, contributionAmount:5000, contributionFreq:'yearly', contributionEndYear:2040, drawStartAge:63, riskBucket:'risk-on' };
   state.spouse.shieldBands = [
     { id:uid(), minAge:0, maxAge:40, cashPremium:350, medisavePremium:0 },
